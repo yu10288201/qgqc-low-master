@@ -1,5 +1,8 @@
 var Stomp = require('./stomp').Stomp
 var rmqData = []
+var _isReconnecting = false   // 重连锁，防止并发重连
+var _reconnectCount = 0       // 重连次数（指数退避）
+var _reconnectTimer = null    // 重连定时器
 
 var ws = {
   send: sendSocketMessage,
@@ -12,16 +15,31 @@ function sendSocketMessage(msg) {
   })
 }
 function SocketClose(e){
-  wx.closeSocket()
+  // ★ 关键修复：不再在此处调用 wx.closeSocket()，防止死循环：
+  //   SocketClose → wx.closeSocket → onSocketClose → RMQclient.disconnect → ws.close → SocketClose
   console.log('ATim--SocketClose')
-  console.log('ATim--WS将在10秒后重连！')
-  var app=getApp();
-  if(app.globalData.customerInf.userCode){
-    if(app.globalData.customerInf.userCode!=''){
-      setTimeout(()=>{ initSocket(app.globalData.customerInf.userCode)},10000)
-    }
-}
-  
+  var app = getApp();
+  // 安全清理
+  if (app.globalData.RMQclient) {
+    try { app.globalData.RMQclient._cleanUp(); } catch(err) {}
+    app.globalData.RMQclient = null;
+  }
+  // 指数退避重连
+  _reconnectCount++;
+  if (_reconnectCount > 10) {
+    console.error('ATim--RMQ重连次数已达上限(' + _reconnectCount + ')，停止重连。请检查 mq6.fsmbdlkj.com SSL证书。');
+    _isReconnecting = false;
+    return;
+  }
+  var delay = Math.min(5000 * Math.pow(2, _reconnectCount - 1), 60000);
+  console.log('ATim--WS第' + _reconnectCount + '次重连，将在' + (delay/1000) + '秒后执行');
+  if (app.globalData.customerInf && app.globalData.customerInf.userCode) {
+    if (_reconnectTimer) clearTimeout(_reconnectTimer);
+    _reconnectTimer = setTimeout(function(){
+      _isReconnecting = false;
+      initSocket(app.globalData.customerInf.userCode);
+    }, delay);
+  }
 }
 function spawnUUID(){
   let s = [];
@@ -35,14 +53,44 @@ function spawnUUID(){
 }
 function initSocket(userCode){
   var app = getApp()
-  if (app.globalData.RMQclient.connected) {
+
+  // 防止并发重连
+  if (_isReconnecting) {
+    console.log('ATim--正在重连中，跳过重复的 initSocket 调用');
     return;
   }
-  app.globalData.RMQclient = null
-  rmqData = app.globalData.rmqData
+
+  // 检查 rmqData 是否已加载
+  if (!app.globalData.rmqData || !app.globalData.rmqData.mqtt_url) {
+    console.log('ATim--rmqData 未就绪，3秒后重试');
+    _isReconnecting = false;
+    setTimeout(function(){
+      initSocket(userCode);
+    }, 3000);
+    return;
+  }
+
+  // 安全检测已有连接（防止空指针崩溃）
+  if (app.globalData.RMQclient && app.globalData.RMQclient.connected) {
+    console.log('ATim--RMQ WebSocket 已连接，跳过');
+    return;
+  }
+
+  // 清理旧客户端
+  if (app.globalData.RMQclient) {
+    try { app.globalData.RMQclient._cleanUp(); } catch(err) {}
+    app.globalData.RMQclient = null;
+  }
+
+  _isReconnecting = true;
+  rmqData = app.globalData.rmqData;
   var rq_rul='wss://'+rmqData.mqtt_url+'/ws';
   //var rq_rul='wss://'+'124.71.208.212:443/ws';
-  console.log(rq_rul);
+  console.log('ATim--开始连接 WebSocket: ' + rq_rul);
+
+  // 先关闭旧连接
+  try { wx.closeSocket(); } catch(err) {}
+
   wx.connectSocket({
     url: rq_rul,
     header: {
@@ -52,6 +100,15 @@ function initSocket(userCode){
     },
     success() {
       initRabbitMQ(userCode,rmqData.mqtt_queue_pre)
+    },
+    fail(err) {
+      console.error('ATim--WebSocket 连接失败', err);
+      _isReconnecting = false;
+      // 失败后延迟重试
+      setTimeout(function(){
+        _isReconnecting = false;
+        initSocket(userCode);
+      }, 10000);
     }
   })
 }
@@ -61,15 +118,24 @@ function initRabbitMQ(userCode,hj){
   let that = this
   wx.onSocketOpen(function (res) {
     console.log('wx.onSocketOpen成功')
+    _isReconnecting = false;
+    _reconnectCount = 0;  // 连接成功，重置重连计数
     ws.onopen();
   })
   wx.onSocketClose(function (res) {
-    
-    app.globalData.RMQclient.disconnect()
+    console.log('ATim--wx.onSocketClose', res);
+    // 安全清理（不在此处重连，由 STOMP 层触发 SocketClose 统一处理）
+    if (app.globalData.RMQclient) {
+      try { app.globalData.RMQclient._cleanUp(); } catch(err) {}
+    }
   })
-  wx.onSocketError((result) => {
-    
-    app.globalData.RMQclient.disconnect()
+  wx.onSocketError(function(result) {
+    console.error('ATim--wx.onSocketError', result);
+    _isReconnecting = false;
+    // 安全清理
+    if (app.globalData.RMQclient) {
+      try { app.globalData.RMQclient._cleanUp(); } catch(err) {}
+    }
   })
   wx.onSocketMessage(function (res) {
       

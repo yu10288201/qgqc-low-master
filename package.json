@@ -9,12 +9,12 @@
   "author": "",
   "license": "ISC",
   "dependencies": {
-    "@vant/weapp": "^1.10.14"
+    "@vant/weapp": "^1.10.14",
+    "tim-wx-sdk": "^2.27.6"
   },
   "repository": {
     "type": "git",
     "url": "git@gitee.com:shimepu/qgqc-low.git"
   },
-  "keywords": [],
-  "devDependencies": {}
+  "keywords": []
 }

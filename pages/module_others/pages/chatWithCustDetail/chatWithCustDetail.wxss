@@ -54,6 +54,7 @@ page{
 .utilUp{
     animation: utilUpEvent 0.3s;
 	animation-fill-mode: forwards;
+    transition: bottom 0.2s ease;
 }
 
 @keyframes utilUpEvent {
@@ -151,7 +152,7 @@ background-image: url("data:image/svg+xml,%3Csvg t='1668503242302' class='icon' 
 }
 
 .list-image {
-    width: 30%;
+    max-width: 60%;
 }
   
 .list-video {

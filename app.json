@@ -170,6 +170,7 @@
                 "pages/themedating/promotion/promotion",
                 "pages/themedating/mysignup/mysignup",
                 "pages/themedating/myorder/myorder",
+                "pages/themedating/history/history",
                 "pages/themedating/editorder/editorder",
                 "pages/themedating/refund/refund"
             ]
