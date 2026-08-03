@@ -3,6 +3,7 @@
 var util = require('utils/util.js');
 var rmq = require('./utils/RMQV3.js');
 var QQMapWX = require('/utils/qqmap-wx-jssdk.js');
+var TIM = require('tim-wx-sdk');
 var socketOpen = false
 var screenShow = false
 var PayCallBack = function () {}
@@ -109,7 +110,7 @@ App({
         console.log('切换到前台')
         // that.getManagementDataServlet()
         this.checkUpdateVersion()
-        if (!that.globalData.RMQOpenStatus && that.globalData.caustomerId) {
+        if (!that.globalData.RMQOpenStatus && that.globalData.customerId) {
           if(that.globalData.customerInf.userCode){
             if(that.globalData.customerInf.userCode!=''){
               rmq.initSocket(that.globalData.customerInf.userCode)
@@ -117,6 +118,11 @@ App({
         }
             
 
+        }
+        // 后台切前台时检查 TIM 连接状态，若未就绪则重新初始化
+        if (that.globalData.TIM_instance && !that.globalData.TIM_ready) {
+            console.log('🔄 TIM: 后台恢复，检测到未就绪，重新初始化...');
+            that.initTIMSDK();
         }
         that.getAllShopType()
     },
@@ -464,6 +470,14 @@ App({
         selectWechatMsgRecord_StaffToCustomer_Page: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_Page',
         selectWechatMsgRecord_StaffToCustomer_Old: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_Old',
         selectWechatMsgRecord_StaffToCustomer_New: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_New',
+        sendFriendRequest: 'https://mb.fsmbdlkj.com/qiaoxin/sendFriendRequest',
+        handleFriendRequest: 'https://mb.fsmbdlkj.com/qiaoxin/handleFriendRequest',
+        selectFriendRequests: 'https://mb.fsmbdlkj.com/qiaoxin/selectFriendRequests',
+        selectFriendList: 'https://mb.fsmbdlkj.com/qiaoxin/selectFriendList',
+        updateFriendRemark: 'https://mb.fsmbdlkj.com/qiaoxin/updateFriendRemark',
+        deleteFriend: 'https://mb.fsmbdlkj.com/qiaoxin/deleteFriend',
+        selectAllCustomer: 'https://mb.fsmbdlkj.com/qiaoxin/selectAllCustomer',
+        searchCustomer: 'https://mb.fsmbdlkj.com/qiaoxin/searchCustomer',
         selectShopCustomerMsgPublishMainWechatPerson: 'https://mb.fsmbdlkj.com/qiaoxin/selectShopCustomerMsgPublishMainWechatPerson',
         selectBindCustomerRecordDetailList_StorePersonnal: serverConfig.url + '/evaluation/selectBindCustomerRecordDetailList_StorePersonnal',
         selectBindCustomerRecordQgqcMainList_Customer: serverConfig.url + '/evaluation/selectBindCustomerRecordQgqcMainList_Customer',
@@ -1135,6 +1149,8 @@ App({
             WxPayPlusMallMemberVipRechargeRecordWxPayService: serverConfig.url + "/WX Restaurant/WxPayPlusMallMemberVipRechargeRecordWxPayService", //VIP收费的支付接口
             selectMallMemberConsumptionRecordByOpenid:serverConfig.url + '/evaluation/mall/selectMallMemberConsumptionRecordByOpenid',
             updateMallMemberConsumptionRecordIsCustomerConfirm:serverConfig.url + '/evaluation/mall/updateMallMemberConsumptionRecordIsCustomerConfirm',
+            // 腾讯云 IM：获取 UserSig（后端动态生成，Key 不暴露到前端）
+            getIMUserSig: serverConfig.url + '/theme/im/usersig',
         },
         taocan: {
             add_evaluation_url: serverConfig.url + '/wx_table/testBoot/add_evaluation',
@@ -1162,6 +1178,8 @@ App({
         },
         // websocket_url: serverConfig.url.replace('https://','wss://') + `/evaluation/websocket`,
         customerInf: '', // 用户信息
+        getDefaultInfo_url: 'https://mb.fsmbdlkj.com/theme/default/get',
+        saveDefaultInfo_url: 'https://mb.fsmbdlkj.com/theme/default/save',
         localSocket: {},
         RMQCallBack: function () {},
         RMQRefreshCB: function () {},
@@ -1181,6 +1199,14 @@ App({
         mqtt_username: '',
         mqtt_queue_pre: '',
         mqtt_port: '',
+
+        // ========== TIM 即时通信配置 ==========
+        TIM_SDKAppID: 1600153225,           // 你的 SDKAppID（从腾讯云 IM 控制台获取）
+        TIM_userSig: '',                    // ← 不再硬编码！由后端 /im/usersig 接口动态生成
+        TIM_userID: '',                     // ← 不再硬编码！登录后自动设置为 openid
+        TIM_ready: false,          // TIM 是否已就绪
+        TIM_loggingIn: false,      // TIM 是否正在登录中（防重入）
+        TIM_instance: null,        // TIM 实例引用
 
     },
     // 全局确认信息记录
@@ -1472,7 +1498,7 @@ App({
     getCustomerInfo: function (openid) {
         var that = this
         console.log(10086)
-        if(that.globalData.isRegister = true&&that.globalData.isAuthorize == true&&that.globalData.caustomerId>0){
+        if(that.globalData.isRegister = true&&that.globalData.isAuthorize == true&&that.globalData.customerId>0){
             if (that.getCustomerCallBack) {
                 that.getCustomerCallBack(true)
             }
@@ -1496,7 +1522,7 @@ App({
                 success: function (res) {
                     if (res.data != null && res.data != '') { //有记录
 
-                        that.globalData.caustomerId = res.data.id
+                        that.globalData.customerId = res.data.id
                         that.globalData.customerInf = res.data
                         that.globalData.user_phone = res.data.phone
                         that.globalData.user_name = res.data.name
@@ -1641,7 +1667,7 @@ App({
                         
                         
 
-                        that.globalData.caustomerId = res.data.id
+                        that.globalData.customerId = res.data.id
                         that.globalData.customerInf = res.data
                         if(that.globalData.customerInf.userCode){
                           if(that.globalData.customerInf.userCode!=''){
@@ -1686,13 +1712,34 @@ App({
         console.log("selectUnionID被调用")
 
         if(that.globalData.unionID.length>10&&that.globalData.openid.length>10&&that.globalData.isAuthorize == true){
-        
+
             if (that.globalData.openid) {
                 that.getCustomerInfo(that.globalData.openid)
                 that.getCustomerInfoHJ(that.globalData.openid)
             }
             if (that.getUnionIDCallBack) {
                 that.getUnionIDCallBack(true)
+            }
+
+            // 已有登录态：如果 TIM 还没初始化，补充初始化
+            if (!that.globalData.TIM_ready && !that.globalData.TIM_loggingIn) {
+                // 使用 customer_id 作为 IM userID，保证发送方和接收方 ID 一致
+                var cachedCustId = that.globalData.customerId;
+                if (!cachedCustId && that.globalData.customerInf) {
+                    cachedCustId = that.globalData.customerInf.id;
+                }
+                var imUserID = String(cachedCustId || '');
+                if (imUserID) {
+                    console.log('🔌 (缓存登录态) 准备初始化 TIM, imUserID =', imUserID);
+                    that.fetchIMUserSig(imUserID).then(function (imData) {
+                        console.log('🔌 开始初始化 TIM SDK...');
+                        that.initTIMSDK(imData.userID, imData.userSig);
+                    }).catch(function (err) {
+                        console.error('⚠️ 获取 UserSig 失败，TIM 未初始化:', err);
+                    });
+                } else {
+                    console.warn('⚠️ (缓存登录态) customer_id 未获取到，跳过 TIM 初始化');
+                }
             }
             return;
         }
@@ -1734,7 +1781,7 @@ App({
                     var customerInfo=res.data.data.customer;
                     console.log('customerInfo:');
                     console.log(customerInfo);
-                    that.globalData.caustomerId = customerInfo.id
+                    that.globalData.customerId = customerInfo.id
                     that.globalData.customerInf = customerInfo
                     that.globalData.user_phone = customerInfo.phone
                     that.globalData.user_name = customerInfo.name
@@ -1746,6 +1793,17 @@ App({
                     if (that.getUnionIDCallBack) {
                         that.getUnionIDCallBack(true)
                     }
+
+                    // 登录成功后，从后端获取 IM UserSig 并初始化 TIM
+                    // 使用 customer_id 作为 IM userID，保证发送方和接收方 ID 一致
+                    var imUserID = String(res.data.data.customer.id);
+                    console.log('🔌 准备初始化 TIM, imUserID =', imUserID);
+                    that.fetchIMUserSig(imUserID).then(function (imData) {
+                        console.log('🔌 开始初始化 TIM SDK...');
+                        that.initTIMSDK(imData.userID, imData.userSig);
+                    }).catch(function (err) {
+                        console.error('⚠️ 获取 UserSig 失败，TIM 未初始化:', err);
+                    });
                   }
                     
                 }
@@ -1845,16 +1903,92 @@ App({
         })
     },
 
+    // 新消息通知：声音 + 震动
+    notifyNewMessage: function () {
+        try {
+            // 播放提示音
+            var audio = wx.createInnerAudioContext();
+            audio.autoplay = true;
+            // 优先使用用户选择的提示音
+            var selectedId = wx.getStorageSync('selectedSoundId');
+            console.log('🔔 notifyNewMessage: selectedSoundId =', selectedId);
+            var audioSrc = '/audio/sound.mp3';
+            if (selectedId) {
+                // 先查预设提示音
+                var presetList = [
+                    { id: 'preset_ding', path: '/audio/preset/01_ding.wav' },
+                    { id: 'preset_dingdong', path: '/audio/preset/02_dingdong.wav' },
+                    { id: 'preset_tritone', path: '/audio/preset/03_tritone.wav' },
+                    { id: 'preset_soft', path: '/audio/preset/04_soft.wav' },
+                    { id: 'preset_classic', path: '/audio/preset/05_classic.wav' },
+                ];
+                var found = false;
+                for (var i = 0; i < presetList.length; i++) {
+                    if (presetList[i].id === selectedId) {
+                        audioSrc = presetList[i].path;
+                        found = true;
+                        console.log('🔔 匹配预设提示音:', presetList[i].id, '→', audioSrc);
+                        break;
+                    }
+                }
+                // 再查用户上传的自定义提示音
+                if (!found) {
+                    var soundList = wx.getStorageSync('customSoundList') || [];
+                    console.log('🔔 自定义列表数量:', soundList.length);
+                    for (var j = 0; j < soundList.length; j++) {
+                        if (soundList[j].id === selectedId) {
+                            audioSrc = soundList[j].path;
+                            found = true;
+                            console.log('🔔 匹配自定义提示音:', soundList[j].id, '→', audioSrc);
+                            break;
+                        }
+                    }
+                }
+                if (!found) {
+                    console.log('🔔 未找到匹配的提示音，使用默认');
+                }
+            } else {
+                console.log('🔔 selectedSoundId 为空，使用默认提示音');
+            }
+            audio.src = audioSrc;
+            console.log('🔔 最终播放路径:', audioSrc);
+            audio.onPlay(function () {
+                console.log('🔔 新消息提示音播放中');
+            });
+            audio.onError(function (res) {
+                console.log('提示音播放失败:', res.errMsg);
+            });
+        } catch (e) {
+            console.log('提示音播放异常:', e);
+        }
+        try {
+            // 连续震动2次，紧凑间隔
+            var VIBRATE_COUNT = 2;
+            var VIBRATE_INTERVAL = 150; // 每次间隔 150ms，紧凑有力
+            var vibrated = 0;
+            var doVibrate = function () {
+                wx.vibrateLong({
+                    success: function () {
+                        vibrated++;
+                        if (vibrated < VIBRATE_COUNT) {
+                            setTimeout(doVibrate, VIBRATE_INTERVAL);
+                        } else {
+                            console.log('📳 新消息震动完成 (' + VIBRATE_COUNT + '次)');
+                        }
+                    },
+                    fail: function () {
+                        console.log('震动失败（可能用户禁用了）');
+                    }
+                });
+            };
+            doVibrate();
+        } catch (e) {
+            console.log('震动异常:', e);
+        }
+    },
+
     sound: function () {
-        console.log('播放音效')
-        const innerAudioContext = wx.createInnerAudioContext(); //新建一个createInnerAudioContext();
-        innerAudioContext.autoplay = true; //音频自动播放设置
-        innerAudioContext.src = '/audio/sound.mp3'; //链接到音频的地址
-        innerAudioContext.onPlay(() => {}); //播放音效
-        innerAudioContext.onError((res) => { //打印错误
-            console.log(res.errMsg); //错误信息
-            console.log(res.errCode); //错误码
-        })
+        this.notifyNewMessage();
     },
 
     // 删除本地缓存
@@ -2044,18 +2178,6 @@ App({
 
     // },
 
-    sound: function () {
-        console.log('播放音效')
-        const innerAudioContext = wx.createInnerAudioContext(); //新建一个createInnerAudioContext();
-        innerAudioContext.autoplay = true; //音频自动播放设置
-        innerAudioContext.src = '/audio/sound.mp3'; //链接到音频的地址
-        innerAudioContext.onPlay(() => {}); //播放音效
-        innerAudioContext.onError((res) => { //打印错误
-            console.log(res.errMsg); //错误信息
-            console.log(res.errCode); //错误码
-        })
-    },
-
     // reconnect: function () { // 重连技术,当需要连接的时候，并且没有连接上的时候重连
     //   var that = this
     //   // if (that.globalData.localSocket.readyState != 3) return;
@@ -2189,8 +2311,221 @@ App({
         })
     },
 
+    // ============================================================
+    // TIM 即时通信 SDK 初始化
+    // ============================================================
+
+    // 从后端获取 UserSig（后端用 IM Key 动态生成，Key 不暴露到前端）
+    fetchIMUserSig: function (userID) {
+        var that = this;
+        return new Promise(function (resolve, reject) {
+            wx.request({
+                url: that.globalData.allUrl.getIMUserSig,
+                data: { userID: userID },
+                method: 'GET',
+                success: function (res) {
+                    if (res.data && res.data.code === 200) {
+                        var data = res.data.data;
+                        console.log('✅ 从后端获取 UserSig 成功');
+                        console.log('   sdkAppID =', data.sdkAppID);
+                        console.log('   userID   =', data.userID);
+                        console.log('   userSig  =', data.userSig);
+                        // 更新 globalData 中的配置（方便后续使用）
+                        that.globalData.TIM_SDKAppID = data.sdkAppID;
+                        that.globalData.TIM_userID = data.userID;
+                        that.globalData.TIM_userSig = data.userSig;
+                        resolve(data);
+                    } else {
+                        console.error('❌ 获取 UserSig 失败:', res.data);
+                        reject(new Error(res.data && res.data.msg || '获取 UserSig 失败'));
+                    }
+                },
+                fail: function (err) {
+                    console.error('❌ 请求 UserSig 接口失败:', err);
+                    reject(err);
+                }
+            });
+        });
+    },
+
+    // 初始化 TIM SDK
+    initTIMSDK: function (userID, userSig) {
+        var that = this;
+        var SDKAppID = that.globalData.TIM_SDKAppID;
+
+        // 防重入：如果正在登录或已经就绪，跳过
+        if (that.globalData.TIM_loggingIn) {
+            console.log('⏳ TIM: 正在登录中，跳过重复调用');
+            return;
+        }
+        if (that.globalData.TIM_ready) {
+            console.log('✅ TIM: 已就绪，跳过重复初始化');
+            return;
+        }
+
+        if (!SDKAppID || SDKAppID === 0) {
+            console.warn('⚠️ TIM: SDKAppID 未配置，请在 globalData.TIM_SDKAppID 中设置');
+            return;
+        }
+
+        // 兜底：没有传 userID 时，从 globalData 取
+        if (!userID) {
+            userID = String(that.globalData.customerId || (that.globalData.customerInf && that.globalData.customerInf.id) || '');
+        }
+        if (!userID) {
+            console.warn('⚠️ TIM: userID 为空，无法初始化');
+            return;
+        }
+
+        // 兜底：没有传 userSig 时，自动从后端获取
+        if (!userSig) {
+            userSig = that.globalData.TIM_userSig;
+        }
+        if (!userSig) {
+            console.log('🔑 TIM: userSig 为空，自动从后端获取...');
+            that.globalData.TIM_loggingIn = true;
+            that.fetchIMUserSig(userID).then(function (imData) {
+                that.globalData.TIM_loggingIn = false;
+                that.initTIMSDK(imData.userID, imData.userSig);
+            }).catch(function (err) {
+                that.globalData.TIM_loggingIn = false;
+                console.error('⚠️ 自动获取 UserSig 失败，TIM 未初始化:', err);
+            });
+            return;
+        }
+
+        that.globalData.TIM_loggingIn = true;
+        console.log('🔌 TIM: 开始初始化, userID =', userID);
+
+        // 创建 TIM 实例
+        var tim = TIM.create({ SDKAppID: SDKAppID });
+        that.globalData.TIM_instance = tim;
+
+        // 注册 SDK 日志级别（调试时可用）
+        // tim.setLogLevel(0); // 0=普通, 1=release, 4=warn
+
+        // 监听被踢下线
+        tim.on(TIM.EVENT.KICKED_OUT, function (event) {
+            console.warn('⚠️ TIM: 被踢下线, 原因:', event.data.type);
+        });
+
+        // 监听网络状态
+        tim.on(TIM.EVENT.NET_STATE_CHANGE, function (event) {
+            console.log('🌐 TIM: 网络状态变化 →', event.data.state);
+        });
+
+        // 监听 SDK 就绪（真正可以发消息的时机）
+        tim.on(TIM.EVENT.SDK_READY, function () {
+            console.log('🎉 TIM: SDK 完全就绪');
+            that.globalData.TIM_ready = true;
+            // 发测试消息验证通道
+            that.testTIMMessage();
+            // 触发就绪回调
+            if (that.globalData.TIM_onReady) {
+                that.globalData.TIM_onReady(tim);
+            }
+        });
+
+        // 监听新消息
+        tim.on(TIM.EVENT.MESSAGE_RECEIVED, function (event) {
+            var newMessages = event.data;
+            console.log('📨 TIM: 收到 ' + newMessages.length + ' 条新消息');
+            for (var i = 0; i < newMessages.length; i++) {
+                var msg = newMessages[i];
+                console.log('   消息类型:', msg.type);
+                if (msg.type === TIM.TYPES.MSG_TEXT) {
+                    console.log('   文本内容:', msg.payload.text);
+                }
+                // 触发全局回调，各页面可监听
+                if (that.globalData.TIM_onMessageReceived) {
+                    that.globalData.TIM_onMessageReceived(newMessages);
+                }
+            }
+        });
+        
+        // 登录
+        console.log('🔑 TIM: 准备登录');
+        console.log('   SDKAppID =', SDKAppID);
+        console.log('   userID   =', userID);
+        console.log('   userSig  =', userSig);
+        tim.login({ userID: userID, userSig: userSig })
+            .then(function () {
+                console.log('✅ TIM: 登录成功, userID =', userID);
+                that.globalData.TIM_loggingIn = false;
+                that.globalData.TIM_userID = userID;
+                // 注意：此时 SDK 内部尚未完全就绪，不能立即发消息
+                // 等待 SDK_READY 事件后再标记就绪
+                // 登录成功回调
+                if (that.globalData.TIM_onReady) {
+                    that.globalData.TIM_onReady(tim);
+                }
+            })
+            .catch(function (err) {
+                console.error('❌ TIM: 登录失败, 错误码:', err.code, '错误信息:', err.message);
+                that.globalData.TIM_ready = false;
+                that.globalData.TIM_loggingIn = false;
+                if (err.code === 2025) {
+                    console.error('   → userSig 为空或与 userID 不匹配。请确认：');
+                    console.error('      1. 生成 userSig 时填的 userID 是否和 globalData.TIM_userID 一致');
+                    console.error('      2. SDKAppID 是否正确');
+                } else if (err.code === 4012) {
+                    console.error('   → userSig 已过期，请重新生成并更新 globalData.TIM_userSig');
+                }
+            });
+    },
+
+    // 发文本消息
+    sendTIMTextMessage: function (toUserID, text, conversationType) {
+        var that = this;
+        var tim = that.globalData.TIM_instance;
+        if (!tim || !that.globalData.TIM_ready) {
+            console.error('❌ TIM: 未就绪，无法发送消息');
+            return Promise.reject(new Error('TIM 未就绪'));
+        }
+        conversationType = conversationType || TIM.TYPES.CONV_C2C; // 默认单聊
+        var message = tim.createTextMessage({
+            to: toUserID,
+            conversationType: conversationType,
+            payload: { text: text }
+        });
+        return tim.sendMessage(message)
+            .then(function (res) {
+                console.log('✅ TIM: 消息发送成功', res.data.message);
+                return res;
+            })
+            .catch(function (err) {
+                console.error('❌ TIM: 消息发送失败', err);
+                throw err;
+            });
+    },
+
+    // 发一条测试消息（发给自己，验证通道是否打通）
+    testTIMMessage: function () {
+        var that = this;
+        var userID = that.globalData.TIM_userID;
+        if (!userID) {
+            console.error('❌ TIM: 未登录，无法发送测试消息');
+            return;
+        }
+        console.log('🧪 TIM: 发送测试消息...');
+        that.sendTIMTextMessage(userID, '你好，世界！')
+            .then(function () {
+                console.log('🧪 TIM: 测试消息发送完成');
+            });
+    },
+
     onLaunch: function (options) {
         var that = this;
+        // 设置音频不遵循静音开关，确保静音模式下提示音也能播放
+        wx.setInnerAudioOption({
+            obeyMuteSwitch: false,
+            success: function () {
+                console.log('🔊 音频已设置为不遵循静音开关');
+            },
+            fail: function (err) {
+                console.log('设置音频选项失败:', err);
+            }
+        });
         console.log("来源:");
         console.log(options);
         // var scene = '';
@@ -2297,6 +2632,8 @@ App({
                 }
             }
         })
+        // 初始化 TIM 即时通信 —— 改为在登录成功后自动触发（见 selectUnionID → getOpenId 回调）
+        // that.initTIMSDK();  // 不再直接调用，而是等拿到 openid 后从后端获取 UserSig 再初始化
     },
 
 
@@ -2931,7 +3268,7 @@ App({
     //     if (screenShow) {
     //       console.log('ATim--WS将在5秒后重连！')
     //       ws.onclose && ws.onclose(res)
-    //       setTimeout(()=>{that.initSocket(that.globalData.caustomerId)},5000)
+    //       setTimeout(()=>{that.initSocket(that.globalData.customerId)},5000)
     //     }
     //   })
     //   //ATim--收到信息
@@ -3002,7 +3339,7 @@ App({
   },
     chatWithCustDetail_GetNewMsg(chatObj){
         try {
-            this.playding3();
+            this.notifyNewMessage();
             console.log("chatWithCustDetail_GetNewMsg");
             console.log(chatObj);
             let pages = getCurrentPages(); //获取当前界面的所有信息
@@ -3063,7 +3400,7 @@ App({
 
     chatwithcrs_GetNewMsg(chatObj){
       try {
-          this.playding3();
+          this.notifyNewMessage();
           console.log("chatwithcrs_GetNewMsg");
           console.log(chatObj);
           let pages = getCurrentPages(); //获取当前界面的所有信息
@@ -3103,7 +3440,7 @@ App({
             console.log(chatObj);
             let pages = getCurrentPages(); //获取当前界面的所有信息
             console.log(pages);
-            this.playding();
+            this.notifyNewMessage();
             if(pages.length<1){
               return;
             }

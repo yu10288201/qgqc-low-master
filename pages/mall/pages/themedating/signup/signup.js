@@ -80,6 +80,72 @@ Page({
     this.setData({ agreed: !this.data.agreed })
   },
 
+  // 使用微信快捷填充（从已登录用户信息一键填充）
+  onFillByWechat() {
+    var that = this
+    var app = getApp()
+    var info = app.globalData && app.globalData.customerInf
+    if (!info) {
+      wx.showToast({ title: '用户信息未加载，请稍后重试', icon: 'none' })
+      return
+    }
+    var updates = {}
+    if (info.name) {
+      updates.signupName = info.name
+    }
+    if (info.phone) {
+      updates.signupPhone = info.phone
+    }
+    if (info.avatarUrl || info.avatar_url) {
+      updates.avatarPhoto = info.avatarUrl || info.avatar_url
+    }
+    if (!updates.signupName && app.globalData.user_name) {
+      updates.signupName = app.globalData.user_name
+    }
+    if (!updates.signupPhone && app.globalData.user_phone) {
+      updates.signupPhone = app.globalData.user_phone
+    }
+    that.setData(updates)
+    var filled = []
+    if (updates.signupName) filled.push('姓名')
+    if (updates.signupPhone) filled.push('手机号')
+    if (updates.avatarPhoto) filled.push('头像')
+    if (filled.length > 0) {
+      wx.showToast({ title: '已填充：' + filled.join('、'), icon: 'success', duration: 2000 })
+    } else {
+      wx.showToast({ title: '暂无可用信息', icon: 'none' })
+    }
+  },
+
+
+  // 使用默认信息快捷填充
+  onFillByDefault() {
+    var that = this
+    themeApi.request({ url: '/default/get', method: 'GET' }).then(res => {
+      if (res && res.code === 200 && res.data) {
+        var d = res.data
+        var updates = {}
+        if (d.signupName) updates.signupName = d.signupName
+        if (d.signupGender) updates.signupGender = d.signupGender
+        if (d.signupAge) updates.signupAge = String(d.signupAge)
+        if (d.signupPhone) updates.signupPhone = d.signupPhone
+        if (d.occupation) updates.occupation = d.occupation
+        if (d.education) updates.education = d.education
+        if (d.idCardNo) updates.idCardNo = d.idCardNo
+        if (d.idCardFrontImg) updates.idCardFrontImg = d.idCardFrontImg
+        if (d.idCardBackImg) updates.idCardBackImg = d.idCardBackImg
+        if (d.avatarPhoto) updates.avatarPhoto = d.avatarPhoto
+        if (d.selfIntro) updates.selfIntro = d.selfIntro
+        that.setData(updates)
+        wx.showToast({ title: '默认信息已填充', icon: 'success' })
+      } else {
+        wx.showToast({ title: '暂无默认信息', icon: 'none' })
+      }
+    }).catch(() => {
+      wx.showToast({ title: '获取默认信息失败', icon: 'none' })
+    })
+  },
+
   uploadImage(type, dataKey, loadingKey) {
     wx.chooseMedia({
       count: 1,
@@ -148,7 +214,71 @@ Page({
       wx.hideLoading()
       if (res && res.code === 200) {
         wx.showToast({ title: '报名成功', icon: 'success' })
-        setTimeout(() => wx.navigateBack(), 1500)
+        // 仅当用户没有默认信息时才询问是否保存
+        var that = this
+        var d2 = this.data
+        themeApi.request({ url: '/default/get', method: 'GET' }).then(function(checkRes) {
+          if (checkRes && checkRes.code === 200 && checkRes.data) {
+            // 已有默认信息，不再询问，直接返回
+            wx.navigateBack()
+          } else {
+            // 没有默认信息，询问是否保存
+            wx.showModal({
+              title: '提示',
+              content: '是否将本次填写的信息保存为默认信息？',
+              success: function (modalRes) {
+                if (modalRes.confirm) {
+                  themeApi.request({
+                    url: '/default/save',
+                    method: 'POST',
+                    data: {
+                      signupName: d2.signupName,
+                      signupGender: d2.signupGender,
+                      signupAge: d2.signupAge ? parseInt(d2.signupAge) : null,
+                      signupPhone: d2.signupPhone,
+                      occupation: d2.occupation,
+                      education: d2.education,
+                      idCardNo: d2.idCardNo || null,
+                      idCardFrontImg: d2.idCardFrontImg || null,
+                      idCardBackImg: d2.idCardBackImg || null,
+                      avatarPhoto: d2.avatarPhoto,
+                      selfIntro: d2.selfIntro
+                    }
+                  })
+                }
+                wx.navigateBack()
+              }
+            })
+          }
+        }).catch(function() {
+          // 检查失败时仍然询问
+          wx.showModal({
+            title: '提示',
+            content: '是否将本次填写的信息保存为默认信息？',
+            success: function (modalRes) {
+              if (modalRes.confirm) {
+                themeApi.request({
+                  url: '/default/save',
+                  method: 'POST',
+                  data: {
+                    signupName: d2.signupName,
+                    signupGender: d2.signupGender,
+                    signupAge: d2.signupAge ? parseInt(d2.signupAge) : null,
+                    signupPhone: d2.signupPhone,
+                    occupation: d2.occupation,
+                    education: d2.education,
+                    idCardNo: d2.idCardNo || null,
+                    idCardFrontImg: d2.idCardFrontImg || null,
+                    idCardBackImg: d2.idCardBackImg || null,
+                    avatarPhoto: d2.avatarPhoto,
+                    selfIntro: d2.selfIntro
+                  }
+                })
+              }
+              wx.navigateBack()
+            }
+          })
+        })
       } else {
         wx.showToast({ title: res && res.msg || '报名失败，请重试', icon: 'none' })
       }

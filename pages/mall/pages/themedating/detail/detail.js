@@ -20,6 +20,75 @@ Page({
     console.log('[detail] onLoad options:', JSON.stringify(options))
     const { activityNo } = options
     if (activityNo) this.loadDetail(activityNo)
+    this._setupTIMDebugListener()
+  },
+
+  onUnload() {
+    // 还原之前的回调，避免残留
+    if (this._oldTIMCallback !== undefined) {
+      getApp().globalData.TIM_onMessageReceived = this._oldTIMCallback
+      console.log('🔧 [detail] TIM 回调已还原')
+    }
+  },
+
+  // ============================================================
+  // TIM 调试监听：每次收到消息时打印详情，验证 IM 是否正常工作
+  // ============================================================
+  _setupTIMDebugListener() {
+    var app = getApp()
+    var that = this
+
+    // 检查 TIM 状态
+    console.log('🔍 [detail] TIM 状态检查:')
+    console.log('   TIM_instance =', app.globalData.TIM_instance ? '✅ 存在' : '❌ 不存在')
+    console.log('   TIM_ready    =', app.globalData.TIM_ready ? '✅ 已就绪' : '❌ 未就绪')
+    console.log('   TIM_userID   =', app.globalData.TIM_userID || '未设置')
+    console.log('   TIM_loggingIn=', app.globalData.TIM_loggingIn)
+
+    // 保存旧的回调，链式调用，避免影响其他页面；也存实例上给 onUnload 用
+    var oldCallback = app.globalData.TIM_onMessageReceived
+    that._oldTIMCallback = oldCallback
+
+    app.globalData.TIM_onMessageReceived = function (newMessages) {
+      console.log('========================================')
+      console.log('📨 [detail] TIM 收到 ' + newMessages.length + ' 条新消息')
+      console.log('   当前时间:', new Date().toLocaleString())
+      console.log('   当前页面: detail.js')
+
+      for (var i = 0; i < newMessages.length; i++) {
+        var msg = newMessages[i]
+        console.log('----------------------------------------')
+        console.log('   消息 #' + (i + 1))
+        console.log('   ├─ ID      :', msg.ID)
+        console.log('   ├─ type    :', msg.type)
+        console.log('   ├─ from    :', msg.from)
+        console.log('   ├─ to      :', msg.to)
+        console.log('   ├─ time    :', msg.time, '(' + new Date(msg.time * 1000).toLocaleString() + ')')
+        console.log('   ├─ status  :', msg.status)
+        console.log('   ├─ isRead  :', msg.isRead)
+        console.log('   ├─ flow    :', msg.flow)           // 'in' 收到 / 'out' 发出
+        console.log('   ├─ conversationType:', msg.conversationType)
+        console.log('   └─ payload :', JSON.stringify(msg.payload))
+
+        // 如果是文本消息，单独打印内容
+        if (msg.type === 'TIMTextElem' && msg.payload && msg.payload.text) {
+          console.log('   📝 文本内容:', msg.payload.text)
+        }
+        // 如果是自定义消息
+        if (msg.type === 'TIMCustomElem' && msg.payload) {
+          console.log('   📝 自定义消息 data:', msg.payload.data)
+          console.log('   📝 自定义消息 ext:', msg.payload.ext)
+        }
+      }
+      console.log('========================================')
+
+      // 调用旧的回调，不影响其他页面的消息处理
+      if (oldCallback) {
+        oldCallback(newMessages)
+      }
+    }
+
+    console.log('✅ [detail] TIM 调试监听已注册（不干扰其他页面）')
   },
 
   loadDetail(activityNo) {

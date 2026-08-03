@@ -1,0 +1,189 @@
+@import '../myorder/myorder.wxss';
+
+/* 名单按钮——与顶部查询按钮样式一致 */
+.btn-roster {
+  font-size: 24rpx;
+  color: #fff;
+  background-color: #52A76E;
+  border-radius: 30rpx;
+  padding: 9rpx 32rpx;
+  font-weight: bold;
+  letter-spacing: 2rpx;
+  text-indent: 2rpx;
+  margin-left: auto;
+  flex-shrink: 0;
+}
+
+/* 名单弹窗——底部延伸 */
+.roster-modal-box {
+  background: #fff;
+  border-radius: 16rpx 16rpx 0 0;
+  width: 660rpx;
+  height: 85vh;
+  padding: 30rpx 24rpx 0;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  align-self: flex-end;
+  position: relative;
+}
+
+/* 关闭按钮 */
+.roster-close-btn {
+  position: absolute;
+  top: 16rpx;
+  right: 24rpx;
+  width: 48rpx;
+  height: 48rpx;
+  font-size: 40rpx;
+  color: #999;
+  text-align: center;
+  line-height: 48rpx;
+  z-index: 10;
+}
+
+/* 弹窗内活动信息 */
+.roster-activity-info {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  padding: 6rpx 0;
+}
+.roster-info-label {
+  font-size: 28rpx;
+  color: #666;
+  flex-shrink: 0;
+  font-weight: bold;
+}
+.roster-info-value {
+  font-size: 28rpx;
+  color: #333;
+  font-weight: bold;
+}
+
+/* 表格外层容器——统四边边框，消除镂空 */
+.roster-table-wrap {
+  display: flex;
+  flex-direction: column;
+  border: 2rpx solid #999;
+  box-sizing: border-box;
+  width: 100%;
+  margin-top: 16rpx;
+  overflow: hidden;
+}
+
+/* 表格头部 */
+.roster-table-header {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;
+  background-color: #f5f5f5;
+  padding: 0;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  width: 100%;
+  border-bottom: 2rpx solid #999;
+}
+.roster-th {
+  font-size: 26rpx;
+  color: #666;
+  font-weight: bold;
+  text-align: center;
+  flex-shrink: 0;
+  padding: 16rpx 0;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-right: 2rpx solid #999;
+}
+.roster-th-avatar { width: 80rpx; }
+.roster-th-no { width: 100rpx; }
+.roster-th-name { width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
+.roster-th-gender { width: 70rpx; }
+.roster-th-action { width: 130rpx; border-right: none; }
+
+/* 表格内容区——撑满剩余空间，超出滚动 */
+.roster-table-body {
+  flex: 1;
+  overflow-y: auto;
+  box-sizing: border-box;
+  width: 100%;
+}
+
+/* 表格行 */
+.roster-tr {
+  display: flex;
+  flex-direction: row;
+  align-items: stretch;  /* 改为 stretch，让所有列撑满行高 */
+  padding: 0;
+  border-bottom: 2rpx solid #999;
+}
+.roster-td {
+  font-size: 28rpx;
+  color: #333;
+  text-align: center;
+  flex-shrink: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding: 16rpx 0;
+  border-right: 2rpx solid #999;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.roster-td-avatar {
+  width: 80rpx;
+  display: flex;
+  justify-content: center;
+}
+.roster-td-no { width: 100rpx; }
+.roster-td-name { width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
+.roster-td-gender { width: 70rpx; }
+.roster-td-action {
+  width: 130rpx;
+  display: flex;
+  justify-content: center;
+  border-right: none;
+}
+
+.roster-avatar {
+  width: 60rpx;
+  height: 60rpx;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+/* 操作按钮状态 */
+.btn-add {
+  font-size: 26rpx;
+  color: #fff;
+  background-color: #52A76E;
+  border-radius: 20rpx;
+  padding: 8rpx 0;
+  width: 100%;
+  text-align: center;
+}
+.btn-add-done {
+  font-size: 26rpx;
+  color: #999;
+  padding: 8rpx 0;
+}
+.btn-add-pending {
+  font-size: 26rpx;
+  color: #FF8C00;
+  padding: 8rpx 0;
+}
+.btn-add-rejected {
+  font-size: 26rpx;
+  color: #999;
+  padding: 8rpx 0;
+}
+.btn-add-loading {
+  font-size: 26rpx;
+  color: #999;
+  padding: 8rpx 0;
+}

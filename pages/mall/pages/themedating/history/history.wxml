@@ -1,0 +1,96 @@
+<view class="container">
+  <!-- 固定搜索头部 -->
+  <view class="search-panel" id="search-header">
+    <view class="search-row">
+      <text class="search-label">活动编号：</text>
+      <input class="search-input" placeholder="请输入活动编号" value="{{activityNo}}" data-field="activityNo" bindinput="onSearchInput" style="padding-top: 1rpx; padding-bottom: 1rpx; flex: none; width: 45%;" />
+    </view>
+    <view class="search-row">
+      <text class="search-label">活动名称：</text>
+      <input class="search-input" placeholder="请输入活动名称" value="{{titleKeyword}}" data-field="titleKeyword" bindinput="onSearchInput" style="padding-top: 1rpx; padding-bottom: 1rpx;" />
+    </view>
+    <view class="search-row">
+      <text class="search-label">活动日期：</text>
+      <picker mode="date" value="{{dateStart}}" bindchange="onDateStartChange">
+        <view class="date-val {{dateStart ? '' : 'placeholder'}}">{{dateStart || '开始日期'}}</view>
+      </picker>
+      <text class="date-sep">-</text>
+      <picker mode="date" value="{{dateEnd}}" bindchange="onDateEndChange">
+        <view class="date-val {{dateEnd ? '' : 'placeholder'}}">{{dateEnd || '结束日期'}}</view>
+      </picker>
+    </view>
+    <view class="search-row search-btn-row">
+      <view class="search-btn {{hasFilter ? 'btn-clear-active' : 'btn-clear-disabled'}}" style="letter-spacing:2rpx;text-indent:2rpx;" bindtap="onClear">清 空</view>
+      <view class="search-btn btn-search" style="letter-spacing:2rpx;text-indent:2rpx;" bindtap="onSearch">查 询</view>
+    </view>
+  </view>
+
+  <!-- 活动列表 -->
+  <view style="padding-top: {{headerHeight}}px; width: 100%; box-sizing: border-box;">
+    <view wx:if="{{activityList.length > 0}}">
+      <view class="order-card" wx:for="{{activityList}}" wx:key="activityNo">
+        <view class="card-row">
+          <text class="card-label">活动名称：</text>
+          <text class="card-text">{{item.title || '—'}}</text>
+        </view>
+        <view class="card-row">
+          <text class="card-label">活动地点：</text>
+          <scroll-view scroll-x class="card-scroll">
+            <text class="card-scroll-text">{{item.location || '—'}}</text>
+          </scroll-view>
+        </view>
+        <view class="card-row">
+          <text class="card-label">活动日期：</text>
+          <text class="card-text">{{item.activityTimeStr || '—'}}</text>
+          <view class="btn-roster" bindtap="onRoster" data-item="{{item}}">名单</view>
+        </view>
+      </view>
+      <view wx:if="{{loading}}" class="list-loading">加载中...</view>
+      <view wx:elif="{{activityList.length >= total && total > 0}}" class="list-end">没有更多了</view>
+    </view>
+    <view wx:elif="{{loading}}" class="empty-tip">加载中...</view>
+    <view wx:else class="empty-tip">暂无历史活动记录</view>
+  </view>
+
+  <!-- 名单弹窗 -->
+  <view wx:if="{{rosterModal}}" class="modal-mask" bindtap="onCloseRoster" catchtouchmove="stopPropagation">
+    <view class="roster-modal-box" bindtap="stopPropagation" catchtap="stopPropagation" catchtouchmove="stopPropagation">
+      <view class="roster-close-btn" bindtap="onCloseRoster">×</view>
+      <view class="roster-activity-info">
+        <text class="roster-info-label">活动名称：</text>
+        <text class="roster-info-value">{{rosterActivityTitle || '—'}}</text>
+      </view>
+      <view class="roster-activity-info">
+        <text class="roster-info-label">活动日期：</text>
+        <text class="roster-info-value">{{rosterActivityDate || '—'}}</text>
+      </view>
+      <view class="roster-table-wrap">
+        <view class="roster-table-header">
+          <view class="roster-th roster-th-avatar">头像</view>
+          <view class="roster-th roster-th-no">编号</view>
+          <view class="roster-th roster-th-name">昵称</view>
+          <view class="roster-th roster-th-gender">性别</view>
+          <view class="roster-th roster-th-action">操作</view>
+        </view>
+        <scroll-view class="roster-table-body" scroll-y bindscrolltolower="onRosterReachBottom">
+          <view wx:for="{{rosterList}}" wx:key="customerId" class="roster-tr">
+            <view class="roster-td roster-td-avatar">
+              <image src="{{item.avatarPhoto}}" class="roster-avatar" mode="aspectFill" />
+            </view>
+            <view class="roster-td roster-td-no">{{item.innerNo || '—'}}</view>
+            <view class="roster-td roster-td-name">{{item.signupName || '—'}}</view>
+            <view class="roster-td roster-td-gender">{{item.signupGender === 1 ? '男' : item.signupGender === 2 ? '女' : '—'}}</view>
+            <view class="roster-td roster-td-action">
+              <view wx:if="{{item.isFriend == 1}}" class="btn-add-done">已添加</view>
+              <view wx:elif="{{item.sentPendingRequestId > 0}}" class="btn-add-pending">等待验证</view>
+              <view wx:elif="{{item.lastRequestStatus == 2}}" class="btn-add-rejected">已拒绝</view>
+              <view wx:elif="{{item._addStatus === 'loading'}}" class="btn-add-loading">...</view>
+              <view wx:else class="btn-add" catchtap="onAddFriend" data-item="{{item}}">添加</view>
+            </view>
+          </view>
+          <view wx:if="{{rosterLoading}}" class="list-loading">加载中...</view>
+        </scroll-view>
+      </view>
+    </view>
+  </view>
+</view>

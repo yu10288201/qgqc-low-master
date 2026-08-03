@@ -2,6 +2,7 @@
 const recorder = wx.getRecorderManager()
 const innerAudioContext = wx.createInnerAudioContext()
 const app = getApp()
+const TIM = require('tim-wx-sdk');
 
 Page({
   /**
@@ -32,6 +33,7 @@ Page({
     audioPlayDuration: 0,     // 当前音频总时长（秒）
     audioCurrentTimeText: '00:00',  // 格式化后的当前时间
     audioDurationText: '00:00',     // 格式化后的总时长
+
   },
 
 
@@ -54,6 +56,8 @@ Page({
       pageTop: sis.statusBarHeight + (mbbc.height + (mbbc.top - sis.statusBarHeight) * 2)
     })
     that.getOldData();
+    // 注册 TIM 消息接收
+    that._setupTIMReceive();
     //事件监听
     recorder.onStart(() => {
         console.info('开始录音');
@@ -140,7 +144,7 @@ Page({
     })
     wx.request({
         url: app.globalData.selectWechatMsgRecord_StaffToCustomer_Old,
-      //   url: 'http://localhost:8080/evaluation/selectWechatMsgRecord_StaffToCustomer_Old',
+      //1   url: 'http://localhost:8080/evaluation/selectWechatMsgRecord_StaffToCustomer_Old',
         data: {
           max_id: max_id,
           page_size: that.data.pageSize,
@@ -342,7 +346,8 @@ Page({
                 )
             }
             that.sendRabbitMqMsg(wechat_type,shop_id,sender_id,receiver_id);
-        
+            // 同步走 TIM 发送（对方在线时秒收）
+            that._sendTIMText(msg);
         } else {
           wx.showModal({
             title: '提示',
@@ -404,7 +409,8 @@ Page({
   },
   changeKeyboardType() {
     this.setData({
-      keyboardType: !this.data.keyboardType
+      keyboardType: !this.data.keyboardType,
+      utilUp: false,
     })
   },
   recordStart(e) {
@@ -429,9 +435,6 @@ Page({
   getKeyboardHeight(e) {
     if (this.data.keyboardUp || e.detail.height == 0) return
     console.log(e)
-    // wx.showToast({
-    //   title: e.detail.height,
-    // })
     this.setData({
       keyboardHeight: e.detail.height,
     }, () => {
@@ -440,7 +443,16 @@ Page({
         utilUp: false,
         keyboardDownClass: 'keyboardDown'
       })
-
+      // 键盘弹出后强制 scroll-into-view 滚动到底部，防止遮挡聊天记录
+      var that = this
+      var list = this.data.recordList
+      var lastId = (list && list.length > 0) ? 'page_' + list[list.length - 1].id : ''
+      that.setData({ pageId: '' })
+      if (lastId) {
+        setTimeout(function () {
+          that.setData({ pageId: lastId })
+        }, 250)
+      }
     })
   },
 
@@ -457,12 +469,25 @@ Page({
   },
   utilChange(e) {
     console.log(e)
+    var turningOn = !this.data.utilUp
     this.setData({
-      utilUp: !this.data.utilUp,
+      utilUp: turningOn,
       keyboardHeight: this.data.utilUp ? '200' : '',
       utilDownClass: 'utilDown',
       keyboardDownClass: 'keyboardDown'
     })
+    // 弹窗弹出后，先清 pageId 再在过渡完成后设回，强制触发 scroll-into-view
+    if (turningOn) {
+      var that = this
+      var list = this.data.recordList
+      var lastId = (list && list.length > 0) ? 'page_' + list[list.length - 1].id : ''
+      that.setData({ pageId: '' })
+      if (lastId) {
+        setTimeout(function () {
+          that.setData({ pageId: lastId })
+        }, 250)
+      }
+    }
   },
 
   returnBack() {
@@ -475,7 +500,7 @@ Page({
     let that=this;
     let image = e.currentTarget.dataset.id == 0
     wx.chooseMedia({
-      count: 1,
+      count: image ? 9 : 1,
       mediaType: image ? ['image'] : ['video'],
       sourceType: ['album', 'camera'],
       maxDuration: 30,
@@ -483,21 +508,22 @@ Page({
       success: res => {
 
         console.log(res);
-       
+
         if(res.tempFiles){
           if(res.tempFiles.length==0){
               console.log("选择了0个文件")
           }else{
-            var filePath=res.tempFiles[0].tempFilePath;
-
-            console.log(res.tempFiles[0].tempFilePath);
-            console.log(res.tempFiles[0].size);
-            if(image){
-              //图片上传
-              that.uploadImage(filePath);
-            }else{
-              //视频上传
-              that.uploadVideo(filePath);
+            for(var i=0; i<res.tempFiles.length; i++){
+              var filePath=res.tempFiles[i].tempFilePath;
+              console.log(res.tempFiles[i].tempFilePath);
+              console.log(res.tempFiles[i].size);
+              if(image){
+                //图片上传
+                that.uploadImage(filePath);
+              }else{
+                //视频上传
+                that.uploadVideo(filePath);
+              }
             }
           }
         }
@@ -522,12 +548,13 @@ Page({
           let a = JSON.parse(res.data);
           if(a.object){
             if(a.object.length>10){
+              that.setData({ utilUp: false });
               that.sendMsgExec(2,a.object,0);
             }
           }
         },
       })
-    
+
   },
   uploadVideo(filePath, isImage) {
     let that = this
@@ -542,12 +569,13 @@ Page({
           let a = JSON.parse(res.data);
           if(a.object){
             if(a.object.length>10){
+              that.setData({ utilUp: false });
               that.sendMsgExec(4,a.object,0);
             }
-          }          
+          }
         },
       })
-    
+
   },
   uploadAudio(filePath,duration) {
     let that = this
@@ -592,18 +620,24 @@ Page({
   onSliderChange: function(e) {
     var newTime = e.detail.value;
     innerAudioContext.seek(newTime);
+    // seek 可能暂停播放，延迟恢复
+    if (this.data.isAudioPlaying) {
+      var that = this;
+      setTimeout(function() { innerAudioContext.play(); }, 100);
+    }
     this.setData({
       audioCurrentTime: newTime,
       audioCurrentTimeText: this.formatAudioTime(newTime),
     });
   },
 
-  // 滑块拖动中，实时更新显示
+  // 滑块拖动中，实时更新显示，并记录待定 seek 位置
   onSliderChanging: function(e) {
     var newTime = e.detail.value;
     this.setData({
       audioCurrentTime: newTime,
       audioCurrentTimeText: this.formatAudioTime(newTime),
+      _pendingSeek: newTime,
     });
   },
 
@@ -626,25 +660,29 @@ Page({
       return;
     }
 
-    // 切换到新音频：先停止旧音频
-    innerAudioContext.stop();
-
-    innerAudioContext.src = item.msg;
-    innerAudioContext.autoplay = true;
+    // 切换到新音频：清除旧监听器，设 src 会自动停旧播新
+    innerAudioContext.offTimeUpdate();
+    innerAudioContext.offEnded();
+    innerAudioContext.offStop();
+    innerAudioContext.offPlay();
+    innerAudioContext.offPause();
+    innerAudioContext.offError();
 
     var duration = item.duration || 0;
+    // 如果之前有过进度拖动记录（同一条语音），保留该进度
+    var pendingSeek = this.data._pendingSeek || 0;
     this.setData({
       playingAudioId: item.id,
       isAudioPlaying: true,
-      audioCurrentTime: 0,
+      audioCurrentTime: pendingSeek,
       audioPlayDuration: duration,
-      audioCurrentTimeText: '00:00',
+      audioCurrentTimeText: this.formatAudioTime(pendingSeek),
       audioDurationText: this.formatAudioTime(duration),
+      _pendingSeek: 0, // 消费掉
     });
 
-    // 播放进度更新
+    // 先注册监听器，再设 src 和 autoplay，防止事件漏收
     innerAudioContext.onTimeUpdate(function() {
-      // 确保是当前播放的音频（防止旧回调干扰）
       if (that.data.playingAudioId !== item.id) return;
       var currentTime = innerAudioContext.currentTime || 0;
       var dur = innerAudioContext.duration || duration;
@@ -668,6 +706,7 @@ Page({
 
     // 播放被停止
     innerAudioContext.onStop(function() {
+      if (that.data.playingAudioId !== item.id) return;
       that.setData({
         isAudioPlaying: false,
         audioCurrentTime: 0,
@@ -675,9 +714,13 @@ Page({
       });
     });
 
+    // onPlay 时执行待定的 seek
     innerAudioContext.onPlay(function() {
       console.log('开始播放');
       that.setData({ isAudioPlaying: true });
+      if (pendingSeek > 0) {
+        innerAudioContext.seek(pendingSeek);
+      }
     });
 
     innerAudioContext.onPause(function() {
@@ -688,6 +731,9 @@ Page({
       console.log(res.errMsg);
       console.log(res.errCode);
     });
+
+    innerAudioContext.src = item.msg;
+    innerAudioContext.autoplay = true;
   },
   chatWithCust_Last(wechat_type,sender_id,receiver_id){
     try {
@@ -711,7 +757,6 @@ Page({
             if(prePage.route){
                 if(prePage.route.indexOf('pages/chatWithCust/chatWithCust')>=0){
                   console.log("查找到聊天列表界面")
-
                   prePage.selectWechatMsgRecord_Last(wechat_type,sender_id,receiver_id);
                 }
             }
@@ -724,6 +769,98 @@ Page({
         console.log(error)
     }
 },
+
+  // ============================================================
+  // TIM 即时通信 - 接收与发送
+  // ============================================================
+
+  // 注册 TIM 新消息监听
+  _setupTIMReceive() {
+      var that = this;
+      var tim = app.globalData.TIM_instance;
+      if (!tim) {
+          console.warn('⚠️ TIM: 实例不存在，无法注册消息监听');
+          return;
+      }
+      // 注册 TIM 回调：处理当前聊天，同时转发给列表页
+      app.globalData.TIM_onMessageReceived = function (newMessages) {
+          console.log('📨 chatWithCustDetail: TIM 收到 ' + newMessages.length + ' 条新消息');
+          var custID = String(that.data.custInfo.customer_id);
+          var matchedCurrent = false;
+          for (var i = 0; i < newMessages.length; i++) {
+              var msg = newMessages[i];
+              if (msg.from === custID || msg.to === custID) {
+                  console.log('   → 匹配当前会话，刷新消息');
+                  that.getNewData();
+                  matchedCurrent = true;
+                  break;
+              }
+          }
+          // 无论是否匹配当前聊天，都通知列表页刷新（列表的 TIM 回调已被本页覆盖）
+          var pages = getCurrentPages();
+          for (var j = 0; j < pages.length; j++) {
+              var p = pages[j];
+              if (p && p.route && p.route.indexOf('pages/chatWithCust/chatWithCust') >= 0) {
+                  p.initMsg(true);
+                  // 同步刷新最新消息记录
+                  if (newMessages.length > 0) {
+                      var firstMsg = newMessages[0];
+                      p.selectWechatMsgRecord_Last('C2C', firstMsg.from, firstMsg.to);
+                  }
+              }
+          }
+          app.notifyNewMessage();
+      };
+      console.log('✅ TIM: chatWithCustDetail 消息监听已注册');
+  },
+
+  // 通过 TIM 发文本消息（与后端接口并发）
+  _sendTIMText(text) {
+      var that = this;
+      var tim = app.globalData.TIM_instance;
+      if (!tim || !app.globalData.TIM_ready) {
+          console.log('⏳ TIM: 未就绪，跳过 TIM 发送');
+          return;
+      }
+      // 防御校验：确保接收方 ID 有效
+      var rawReceiverID = that.data.custInfo && that.data.custInfo.customer_id;
+      if (!rawReceiverID && rawReceiverID !== 0) {
+          console.error('❌ TIM: receiverID 为空，custInfo:', JSON.stringify(that.data.custInfo));
+          return;
+      }
+      var receiverID = String(rawReceiverID);
+      // TIM userID 仅允许字母、数字、下划线、连字符、点号，且长度 1-32 字节
+      if (!/^[a-zA-Z0-9_.-]{1,32}$/.test(receiverID)) {
+          console.error('❌ TIM: receiverID 格式不合法 →', receiverID);
+          return;
+      }
+      // 检查发送方（自己）的 userID 是否有效
+      var senderID = app.globalData.TIM_userID;
+      if (!senderID || !/^[a-zA-Z0-9_.-]{1,32}$/.test(String(senderID))) {
+          console.error('❌ TIM: senderID 无效 →', senderID);
+          return;
+      }
+      console.log('📤 TIM: 准备发送 → sender:', senderID, 'receiver:', receiverID);
+      var message = tim.createTextMessage({
+          to: receiverID,
+          conversationType: TIM.TYPES.CONV_C2C,
+          payload: { text: text }
+      });
+      tim.sendMessage(message)
+          .then(function (res) {
+              console.log('✅ TIM: 同步发送成功 →', receiverID);
+          })
+          .catch(function (err) {
+              // 20003 常见于对方未注册 TIM（未登录过小程序），消息已通过后端 API 落库
+              if (err.code === 20003) {
+                  console.warn('⚠️ TIM: 发送被拒绝(20003)，可能对方未登录过IM → receiver:', receiverID);
+              } else {
+                  console.error('❌ TIM: 同步发送失败', err);
+              }
+          });
+  },
+
+
   /**
    * 生命周期函数--监听页面初次渲染完成
    */
@@ -735,14 +872,21 @@ Page({
    * 生命周期函数--监听页面显示
    */
   onShow() {
-
+    var that = this;
+    // 同步刷新列表页
+    var pages = getCurrentPages();
+    if (pages.length > 1) {
+      var prePage = pages[pages.length - 2];
+      if (prePage && prePage.route && prePage.route.indexOf('pages/chatWithCust/chatWithCust') >= 0) {
+        prePage.selectWechatMsgRecord_Last(3, that.data.custInfo.customer_id, app.globalData.customerInf.id);
+      }
+    }
   },
 
   /**
    * 生命周期函数--监听页面隐藏
    */
   onHide() {
-
   },
 
   /**
@@ -756,6 +900,11 @@ Page({
     innerAudioContext.offPlay();
     innerAudioContext.offPause();
     innerAudioContext.offError();
+    // 清理 TIM 回调（回到列表页时列表页会重新注册）
+    if (app.globalData.TIM_onMessageReceived) {
+        app.globalData.TIM_onMessageReceived = null;
+        console.log('🧹 TIM: chatWithCustDetail 消息监听已清理');
+    }
   },
 
   /**
