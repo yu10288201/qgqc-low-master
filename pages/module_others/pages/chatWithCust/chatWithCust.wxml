@@ -23,16 +23,15 @@
 						</view>
 						<view style="border-bottom: #eeeeee 1rpx solid;flex: 1;height: 100%;display: flex;flex-direction: column;align-items: flex-start;justify-content: space-evenly;">
 							<view style="display: flex;justify-content: space-between;align-items: center;width: 100%;height: 70rpx;">
-								<view style="margin-top: 20rpx;font-weight: 400;font-size: 32rpx;white-space: nowrap;text-overflow: ellipsis;overflow: hidden;">
-									{{item.customer_name}}
+								<view style="margin-top: 20rpx;font-weight: 400;font-size: 32rpx;white-space: nowrap;text-overflow: ellipsis;overflow: hidden;flex: 1;min-width: 0;">
+									{{item.customer_name}}<text wx:if="{{item.remark && item.remark != ''}}" style="color:#999;font-size:24rpx;margin-left: 10rpx;">[{{item.remark}}]</text>
 								</view>
-								<view style="display: flex;align-items: center;flex-shrink: 0;margin-top: 20rpx;">
-									<text wx:if="{{item.remark && item.remark != ''}}" style="color:#999;font-size:26rpx;margin-right: 10rpx;" catchtap="setRemark" data-item="{{item}}">[{{item.remark}}]</text>
-									<text wx:else style="color:#bbb;font-size:22rpx;margin-right: 10rpx;" catchtap="setRemark" data-item="{{item}}">设置备注</text>
-									<view style="font-size: 26rpx;color: #aeaeae;">
+								<view style="display: flex;align-items: center;flex-shrink: 0;margin-top: 20rpx;margin-left: 20rpx;">
+									<view style="font-size: 26rpx;color: #aeaeae;margin-right: 10rpx;">
 									{{item.time}}
+									</view>
+									<text style="color:#bbb;font-size:22rpx;white-space: nowrap;" catchtap="setRemark" data-item="{{item}}">设置备注</text>
 								</view>
-							</view>
 						</view>
 							<view style="display: flex;justify-content: flex-start;align-items: center;width: 100%;height: 70rpx;">
 								<view style="margin-bottom: 20rpx;font-size: 26rpx;width: 550rpx;white-space: nowrap;text-overflow: ellipsis;overflow: hidden;" bindlongpress="{{item.source === 'friend' ? 'setRemark' : ''}}" data-item="{{item}}">
@@ -84,12 +83,17 @@
 		      <view class="more-menu-list">
 		        <view class="more-menu-item" bindtap="toHistoryActivity">
 		          <view class="more-menu-text">历史活动</view>
-		          <image class="more-menu-arrow" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' width='32' height='32'%3E%3Cpath d='M384 128l384 384-384 384z' fill='%23999'/%3E%3C/svg%3E" />
+		        </view>
+            <view class="more-menu-item" bindtap="toCustomerService">
+		          <view class="more-menu-text">客服</view>
+		        </view>
+		        <view class="more-menu-item" bindtap="toCreateGroup">
+		          <view class="more-menu-text">创建群发组</view>
 		        </view>
 		        <!-- 未来可在此追加更多菜单项 -->
 		      </view>
 		    </scroll-view>
-			</swiper-item>
+		</swiper-item>
 		<swiper-item style="height: 100%;width: 100%;">
 
 			<scroll-view style="height: 100%;width: 100%;" scroll-y>

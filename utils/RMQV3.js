@@ -8,6 +8,32 @@ var ws = {
   send: sendSocketMessage,
   close: SocketClose,
 }
+// ArrayBuffer 转 UTF-8 字符串（新基础库默认 binaryType=arraybuffer，STOMP 帧会以 ArrayBuffer 返回）
+function ab2str(buf) {
+  var bytes = new Uint8Array(buf);
+  var out = '';
+  var i = 0;
+  var len = bytes.length;
+  while (i < len) {
+    var c = bytes[i++];
+    if (c < 0x80) {
+      out += String.fromCharCode(c);
+    } else if (c < 0xE0) {
+      out += String.fromCharCode(((c & 0x1F) << 6) | (bytes[i++] & 0x3F));
+    } else if (c < 0xF0) {
+      out += String.fromCharCode(((c & 0x0F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F));
+    } else {
+      var cp = ((c & 0x07) << 18) | ((bytes[i++] & 0x3F) << 12) | ((bytes[i++] & 0x3F) << 6) | (bytes[i++] & 0x3F);
+      if (cp >= 0x10000) {
+        var s = cp - 0x10000;
+        out += String.fromCharCode(0xD800 + (s >> 10), 0xDC00 + (s & 0x3FF));
+      } else {
+        out += String.fromCharCode(cp);
+      }
+    }
+  }
+  return out;
+}
 function sendSocketMessage(msg) {
   // console.log(msg);
   wx.sendSocketMessage({
@@ -138,9 +164,13 @@ function initRabbitMQ(userCode,hj){
     }
   })
   wx.onSocketMessage(function (res) {
-      
+
     if (res && res.data) {
       let value = res.data;
+      // 兼容 ArrayBuffer：新基础库默认 binaryType=arraybuffer，STOMP 帧会以 ArrayBuffer 返回
+      if (typeof value !== 'string') {
+        value = ab2str(value);
+      }
       let code = value.charCodeAt(value.length - 1);
       
       if (code !== 0x00) {
@@ -196,6 +226,11 @@ function initRabbitMQ(userCode,hj){
         if(a.data.msg.type=='wechat'){
             app.chatWithCustDetail_GetNewMsg(a.data.msg);
             console.log("收到聊天消息");
+            return;
+        }
+        if(a.data.msg.type=='wechat_msg_deleted'){
+            app.chatWithCustDetail_DeleteMsg(a.data.msg);
+            console.log("收到消息删除通知");
             return;
         }
 
@@ -254,6 +289,16 @@ function initRabbitMQ(userCode,hj){
           if(a.data.msg.type=='wechat'){
             app.chatWithCustDetail_GetNewMsg(a.data.msg)
             console.log("收到聊天消息")
+            return
+          }
+          if(a.data.msg.type=='wechat_msg_deleted'){
+            app.chatWithCustDetail_DeleteMsg(a.data.msg)
+            console.log("收到消息删除通知")
+            return
+          }
+          if(a.data.msg.type=='mall_csr_msg_record'){
+            app.chatwithcrs_GetNewMsg(a.data.msg)
+            console.log("收到客服消息")
             return
           }
           app.globalData.RMQCallBack(a)

@@ -17,7 +17,18 @@
       "Bash(sed \"s/',.*//\")",
       "Bash(sed \"s/serverConfig.url + '//\")",
       "Bash(sed \"s/'$//\")",
-      "Read(//d/3.1/佛山代码/qiaoxin/**)"
+      "Read(//d/3.1/佛山代码/qiaoxin/**)",
+      "Bash(cd \"d:/3.1/佛山代码\" && ls -la && echo \"---qiaoxin---\" && ls -la qiaoxin 2>/dev/null | head -30)",
+      "Read(//d/3.1/佛山代码/**)",
+      "Bash(cd \"d:/3.1/佛山代码\" && ls -la sszg-master/ | head -40)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && cat app.json | head -120)",
+      "Read(//d/3.1/佛山代码/sszg-master/**)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && wc -l pages/shop_manage/pages/chatWithCust/chatWithCust.js pages/shop_manage/pages/chatWithCust/chatWithCust.wxml pages/shop_manage/pages/chatWithCustDetail/chatWithCustDetail.js 2>/dev/null && echo \"---HEAD chatWithCust.js---\" && head -100 pages/shop_manage/pages/chatWithCust/chatWithCust.js)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && grep -n \"qiaoxin\\\\|selectWeChatMsgRecord\\\\|staffDetail\\\\|shopDetail\\\\|rmq\\\\|RMQ\\\\|initSocket\\\\|chatWithCust\" app.js | head -60)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && grep -n \"initSocket\\\\|_sszg_\\\\|_qgqc_\\\\|subscribe\\\\|destination\\\\|userCode\\\\|staff_id\\\\|chatWithCustDetail_GetNewMsg\" utils/RMQV3.js | head -40)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && grep -n \"csrcustomerchat_GetNewMsg\\\\|csrcustomerchat_OtherStaff_GetNewMsg\\\\|chatWithCustDetail_GetNewMsg\\\\|mall_csr_msg_record\\\\|selectMallCsrMsgRecord\\\\|insertMallCsrMsgRecord\\\\|csrcustomer\" app.js | head -30)",
+      "Bash(cd \"d:/3.1/佛山代码/sszg-master\" && find pages -type d -iname \"*csr*\" -o -type d -iname \"*chat*\" | head && echo \"---\" && grep -rln \"selectMallCsrMsgRecord_New\\\\|insertMallCsrMsgRecord\\\\|chatwithcrs\" pages/ | head)",
+      "Bash(python -)"
     ]
   }
 }

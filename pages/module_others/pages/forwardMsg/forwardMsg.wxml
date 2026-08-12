@@ -1,0 +1,68 @@
+<view class="return_out" style="height: {{return_out_height}}px;top: {{return_out_top}}px;border-bottom: #eeeeee 1rpx solid;" bindtap="returnBack">
+  <image class="return" src="https://smp-south-china.oss-cn-shenzhen.aliyuncs.com/zsfiles/IMG/切瓜切菜/mine/jiantou1.png" />
+  <view>选择聊天</view>
+  <view class="return" style="color:#FFF">0</view>
+</view>
+
+<view class="fw-content" style="margin-top: {{contentTop}}px;height: calc(100vh - {{contentTop}}px);">
+  <!-- 顶部模式开关：分享给好友（默认）/ 群发组 -->
+  <view class="fw-tabs">
+    <view class="fw-tab {{mode == 'friend' ? 'fw-tab-active' : ''}}" data-mode="friend" bindtap="switchMode">分享给好友</view>
+    <view class="fw-tab {{mode == 'group' ? 'fw-tab-active' : ''}}" data-mode="group" bindtap="switchMode">群发组</view>
+  </view>
+
+  <!-- ========== 分享给好友：搜索 + 多选好友 + 底部发送 ========== -->
+  <block wx:if="{{mode == 'friend'}}">
+    <view class="fw-search-bar">
+      <image class="fw-search-icon" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1024 1024' width='32' height='32'%3E%3Cpath d='M945.066667 898.133333l-189.866667-189.866667c55.466667-64 87.466667-149.333333 87.466667-241.066666 0-204.8-168.533333-373.333333-373.333334-373.333333S96 264.533333 96 469.333333 264.533333 842.666667 469.333333 842.666667c91.733333 0 177.066667-34.133333 241.066667-87.466667l189.866667 189.866667c6.4 6.4 14.933333 8.533333 23.466666 8.533333s17.066667-2.133333 23.466667-8.533333c8.533333-12.8 8.533333-34.133333-2.133333-46.933334zM469.333333 778.666667C298.666667 778.666667 160 640 160 469.333333S298.666667 160 469.333333 160 778.666667 298.666667 778.666667 469.333333 640 778.666667 469.333333 778.666667z' fill='%23999'/%3E%3C/svg%3E" />
+      <input class="fw-search-input" placeholder="搜索" value="{{keyword}}" bindinput="onSearchInput" confirm-type="search" />
+    </view>
+
+    <!-- 好友列表 -->
+    <scroll-view class="fw-scroll" scroll-y="true">
+      <block wx:if="{{filteredList.length > 0}}">
+        <view class="fw-item" wx:for="{{filteredList}}" wx:key="customer_id" data-customer_id="{{item.customer_id}}" bindtap="toggleSelect">
+          <image class="fw-avatar" src="{{item.avatar_url || defaultAvatar}}" mode="aspectFill" />
+          <view class="fw-info">
+            <view class="fw-name">{{item.customer_name}}<text wx:if="{{item.remark && item.remark != ''}}" style="color:#999;font-size:26rpx;margin-left:10rpx;">[{{item.remark}}]</text></view>
+            <view class="fw-id">ID: {{item.user_code}}</view>
+          </view>
+          <view class="fw-checkbox {{selectedMap[item.customer_id] ? 'fw-checkbox-checked' : ''}}">
+            <text wx:if="{{selectedMap[item.customer_id]}}" class="fw-check-mark">✓</text>
+          </view>
+        </view>
+      </block>
+      <view wx:else class="fw-empty">
+        <view>{{keyword ? '未找到相关联系人' : '暂无好友'}}</view>
+      </view>
+    </scroll-view>
+
+    <!-- 底部发送栏 -->
+    <view class="fw-footer">
+      <view class="fw-count">已选 {{selectedCount}}</view>
+      <view class="fw-send {{selectedCount == 0 || sending ? 'fw-send-disabled' : ''}}" bindtap="sendToSelected">发送</view>
+    </view>
+  </block>
+
+  <!-- ========== 群发组：组列表 ========== -->
+  <block wx:else>
+    <scroll-view class="fw-scroll" scroll-y="true">
+      <block wx:if="{{groupList.length > 0}}">
+        <view class="fg-item" wx:for="{{groupList}}" wx:key="group_id" data-group="{{item}}" bindtap="forwardToGroup" bindlongpress="deleteGroup">
+          <view class="fg-avatars">
+            <image wx:for="{{item.members}}" wx:for-item="m" wx:for-index="mi" wx:key="customer_id" class="fg-avatar {{mi < 3 ? '' : 'fg-avatar-hide'}}" src="{{m.avatar_url || defaultAvatar}}" mode="aspectFill" />
+          </view>
+          <view class="fg-info">
+            <view class="fg-name">{{item.group_name}}</view>
+            <view class="fg-count">{{item.member_count}} 位成员</view>
+          </view>
+          <view class="fg-arrow">›</view>
+        </view>
+      </block>
+      <view wx:else class="fw-empty">
+        <view>暂无群发组</view>
+        <view class="fg-goto-btn" bindtap="gotoCreateGroup">去创建</view>
+      </view>
+    </scroll-view>
+  </block>
+</view>

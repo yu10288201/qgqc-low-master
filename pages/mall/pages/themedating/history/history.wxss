@@ -1,5 +1,18 @@
 @import '../myorder/myorder.wxss';
 
+
+.search-panel {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 10;
+  background-color: #eed6ba;
+  padding: 16rpx 24rpx 8px;
+  width: 100%;
+  box-sizing: border-box;
+  border-bottom: 2rpx solid #000;
+}
 /* 名单按钮——与顶部查询按钮样式一致 */
 .btn-roster {
   font-size: 24rpx;
@@ -18,9 +31,9 @@
 .roster-modal-box {
   background: #fff;
   border-radius: 16rpx 16rpx 0 0;
-  width: 660rpx;
+  width: 100%;
   height: 85vh;
-  padding: 30rpx 24rpx 0;
+  padding: 30rpx 0 0;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -98,9 +111,9 @@
   justify-content: center;
   border-right: 2rpx solid #999;
 }
-.roster-th-avatar { width: 80rpx; }
+.roster-th-avatar { width: 140rpx; }
 .roster-th-no { width: 100rpx; }
-.roster-th-name { width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
+.roster-th-name { flex: 1; min-width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
 .roster-th-gender { width: 70rpx; }
 .roster-th-action { width: 130rpx; border-right: none; }
 
@@ -136,12 +149,12 @@
   justify-content: center;
 }
 .roster-td-avatar {
-  width: 80rpx;
+  width: 140rpx;
   display: flex;
   justify-content: center;
 }
 .roster-td-no { width: 100rpx; }
-.roster-td-name { width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
+.roster-td-name { flex: 1; min-width: 228rpx; text-align: left; padding-left: 8rpx; justify-content: flex-start; }
 .roster-td-gender { width: 70rpx; }
 .roster-td-action {
   width: 130rpx;
@@ -151,8 +164,8 @@
 }
 
 .roster-avatar {
-  width: 60rpx;
-  height: 60rpx;
+  width: 100rpx;
+  height: 100rpx;
   border-radius: 50%;
   flex-shrink: 0;
 }

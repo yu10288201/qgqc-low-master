@@ -60,9 +60,9 @@ font-size: 29rpx;
 .search-panel {
   background-color: #eed6ba;
   padding: 0 24rpx;
-  border-bottom: 1rpx solid #eee;
   width: 100%;
   box-sizing: border-box;
+  margin-bottom: 8px;
 }
 
 .search-row {
@@ -149,7 +149,6 @@ font-size: 29rpx;
   width: 120rpx;
 }
 
-/* 内容区 — 不需要 padding-top，sticky-header 不占文档流 */
 .tab-content {
   padding: 0 0 40rpx;
   width: 100%;

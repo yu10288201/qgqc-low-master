@@ -120,9 +120,12 @@
                 "pages/BindingCustomerDetail/BindingCustomerDetail",
                 "pages/chatWithCustDetail/chatWithCustDetail",
                 "pages/chatWithCust/chatWithCust",
+                "pages/forwardMsg/forwardMsg",
+                "pages/createGroup/createGroup",
                 "pages/bindInfo/bindInfo",
                 "pages/QRCodeToPage/QRCodeToPage",
-                "pages/menu/menu"
+                "pages/menu/menu",
+                "pages/customerService/customerService"
             ]
         },
         {

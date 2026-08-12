@@ -1,0 +1,180 @@
+page {
+    background-color: #ffffff;
+}
+
+.return_out {
+    position: fixed;
+    top: 100rpx;
+    width: 100%;
+    height: 60rpx;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 2;
+    background-color: #ffffff;
+}
+
+.return {
+    width: 17rpx;
+    height: 31rpx;
+    margin-right: 15rpx;
+    margin-left: 15rpx;
+}
+
+.cg-content {
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+/* 组名称行 */
+.cg-name-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 20rpx 30rpx;
+    border-bottom: #eeeeee 1rpx solid;
+    flex-shrink: 0;
+}
+
+.cg-name-label {
+    font-size: 30rpx;
+    color: #333;
+    flex-shrink: 0;
+}
+
+.cg-name-input {
+    flex: 1;
+    font-size: 30rpx;
+    margin-left: 20rpx;
+    min-height: 50rpx;
+}
+
+/* 搜索 + 保存 行 */
+.cg-op-row {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 16rpx 30rpx;
+    flex-shrink: 0;
+}
+
+.cg-search-bar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    flex: 1;
+    height: 70rpx;
+    padding: 0 20rpx;
+    background-color: #f0f0f0;
+    border-radius: 10rpx;
+}
+
+.cg-search-icon {
+    width: 32rpx;
+    height: 32rpx;
+    margin-right: 12rpx;
+    flex-shrink: 0;
+}
+
+.cg-search-input {
+    flex: 1;
+    font-size: 28rpx;
+    height: 100%;
+}
+
+.cg-save-btn {
+    flex-shrink: 0;
+    margin-left: 20rpx;
+    height: 70rpx;
+    line-height: 70rpx;
+    padding: 0 30rpx;
+    background-color: #07C160;
+    color: #fff;
+    font-size: 30rpx;
+    border-radius: 10rpx;
+    text-align: center;
+}
+
+.cg-save-btn-disabled {
+    opacity: 0.6;
+}
+
+/* 好友列表 */
+.cg-scroll {
+    flex: 1;
+    min-height: 0;
+}
+
+.cg-item {
+    height: 140rpx;
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    padding: 0 30rpx;
+    border-bottom: #eeeeee 1rpx solid;
+}
+
+.cg-avatar {
+    width: 100rpx;
+    height: 100rpx;
+    border-radius: 12rpx;
+    flex-shrink: 0;
+    background-color: #eeeeee;
+}
+
+.cg-info {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-left: 20rpx;
+    overflow: hidden;
+}
+
+.cg-name {
+    font-size: 32rpx;
+    font-weight: 400;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
+}
+
+.cg-id {
+    font-size: 22rpx;
+    color: #999;
+    margin-top: 6rpx;
+}
+
+/* 右侧复选框 */
+.cg-checkbox {
+    width: 40rpx;
+    height: 40rpx;
+    border-radius: 50%;
+    border: 3rpx solid #ccc;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 20rpx;
+}
+
+.cg-checkbox-checked {
+    background-color: #07C160;
+    border-color: #07C160;
+}
+
+.cg-check-mark {
+    color: #fff;
+    font-size: 28rpx;
+    line-height: 1;
+}
+
+.cg-empty {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 400rpx;
+    font-size: 30rpx;
+    color: #999;
+}

@@ -397,6 +397,14 @@ App({
     insertMallCsrMsgRecord:serverConfig.url + '/evaluation/mall/insertMallCsrMsgRecord',
     selectMallCsrCustomer_StorepersonnalDataShopId:serverConfig.url + '/evaluation/mall/selectMallCsrCustomer_StorepersonnalDataShopId',
 
+    //交友客服消息（无店铺，qiaoxin 后端）
+    csMsgSend:serverConfig.url + '/qiaoxin/csMsg/send',
+    csMsgConversations:serverConfig.url + '/qiaoxin/csMsg/conversations',
+    csMsgHistory:serverConfig.url + '/qiaoxin/csMsg/history',
+    csMsgGetNew:serverConfig.url + '/qiaoxin/csMsg/getNew',
+    csMsgRead:serverConfig.url + '/qiaoxin/csMsg/read',
+    csMsgStaff:serverConfig.url + '/qiaoxin/csMsg/staff',
+
     updateMallBillRiceDeliverySetStatus:serverConfig.url + '/evaluation/mall/updateMallBillRiceDeliverySetStatus',
     
     //查询素材
@@ -470,6 +478,10 @@ App({
         selectWechatMsgRecord_StaffToCustomer_Page: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_Page',
         selectWechatMsgRecord_StaffToCustomer_Old: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_Old',
         selectWechatMsgRecord_StaffToCustomer_New: 'https://mb.fsmbdlkj.com/qiaoxin/selectWechatMsgRecord_StaffToCustomer_New',
+        deleteWechatMsgRecord: 'https://mb.fsmbdlkj.com/qiaoxin/deleteWechatMsgRecord',//删除消息（仅自己删除，对方仍可见）
+        selectCustomerServiceMsgRecord_Old: serverConfig.url + '/qiaoxin/selectCustomerServiceMsgRecord_Old', // 客服对话记录-分页获取更旧消息（后端待实现）
+        selectCustomerServiceMsgRecord_New: serverConfig.url + '/qiaoxin/selectCustomerServiceMsgRecord_New', // 客服对话记录-分页获取更新消息（后端待实现）
+        insertCustomerServiceMsgRecord: serverConfig.url + '/qiaoxin/insertCustomerServiceMsgRecord', // 客服对话记录-发送消息（后端待实现）
         sendFriendRequest: 'https://mb.fsmbdlkj.com/qiaoxin/sendFriendRequest',
         handleFriendRequest: 'https://mb.fsmbdlkj.com/qiaoxin/handleFriendRequest',
         selectFriendRequests: 'https://mb.fsmbdlkj.com/qiaoxin/selectFriendRequests',
@@ -478,6 +490,9 @@ App({
         deleteFriend: 'https://mb.fsmbdlkj.com/qiaoxin/deleteFriend',
         selectAllCustomer: 'https://mb.fsmbdlkj.com/qiaoxin/selectAllCustomer',
         searchCustomer: 'https://mb.fsmbdlkj.com/qiaoxin/searchCustomer',
+        insertBroadcastGroup: 'https://mb.fsmbdlkj.com/qiaoxin/insertBroadcastGroup',//新增群发组
+        selectBroadcastGroupList: 'https://mb.fsmbdlkj.com/qiaoxin/selectBroadcastGroupList',//查询群发组列表
+        deleteBroadcastGroup: 'https://mb.fsmbdlkj.com/qiaoxin/deleteBroadcastGroup',//删除群发组
         selectShopCustomerMsgPublishMainWechatPerson: 'https://mb.fsmbdlkj.com/qiaoxin/selectShopCustomerMsgPublishMainWechatPerson',
         selectBindCustomerRecordDetailList_StorePersonnal: serverConfig.url + '/evaluation/selectBindCustomerRecordDetailList_StorePersonnal',
         selectBindCustomerRecordQgqcMainList_Customer: serverConfig.url + '/evaluation/selectBindCustomerRecordQgqcMainList_Customer',
@@ -1207,6 +1222,8 @@ App({
         TIM_ready: false,          // TIM 是否已就绪
         TIM_loggingIn: false,      // TIM 是否正在登录中（防重入）
         TIM_instance: null,        // TIM 实例引用
+        TIM_kickCount: 0,          // 被踢次数（防多端互踢死循环）
+        TIM_lastKickTime: 0,       // 上次被踢时间戳
 
     },
     // 全局确认信息记录
@@ -2404,9 +2421,31 @@ App({
         // 注册 SDK 日志级别（调试时可用）
         // tim.setLogLevel(0); // 0=普通, 1=release, 4=warn
 
-        // 监听被踢下线
+        // 监听被踢下线（多端登录互踢）
         tim.on(TIM.EVENT.KICKED_OUT, function (event) {
             console.warn('⚠️ TIM: 被踢下线, 原因:', event.data.type);
+            // 被踢后重置状态并延迟自动重登（自愈）。
+            // 10 秒内连续被踢超过 2 次则停止自动重登，避免与其他端反复互踢死循环
+            that.globalData.TIM_ready = false;
+            that.globalData.TIM_loggingIn = false;
+            that.globalData.TIM_instance = null;
+            var now = Date.now();
+            var lastKick = that.globalData.TIM_lastKickTime || 0;
+            var count = that.globalData.TIM_kickCount || 0;
+            if (now - lastKick > 10000) {
+                count = 0;
+            }
+            count++;
+            that.globalData.TIM_kickCount = count;
+            that.globalData.TIM_lastKickTime = now;
+            if (count > 2) {
+                console.warn('⚠️ TIM: 短时间内连续多次被踢，停止自动重登（可能与其他端互踢）');
+                return;
+            }
+            setTimeout(function () {
+                console.log('🔄 TIM: 被踢后自动重登...');
+                that.initTIMSDK();
+            }, 3000);
         });
 
         // 监听网络状态
@@ -3397,6 +3436,36 @@ App({
         }
     },
 
+    // 收到"消息已删除"推送（对方删除了自己发送的消息）：当前打开的聊天页实时移除该消息，并刷新聊天列表预览
+    chatWithCustDetail_DeleteMsg(deleteObj){
+        try {
+            if(!deleteObj || !deleteObj.msg_id){
+                return;
+            }
+            let pages = getCurrentPages();
+            if(pages.length<1){
+                return;
+            }
+            let curPage = pages[pages.length - 1];
+            // 当前在聊天详情页：本地移除该消息（msg_id 全局唯一，跨会话调用是安全 no-op）
+            if(curPage && curPage.route && curPage.route.indexOf('pages/chatWithCustDetail/chatWithCustDetail')>=0){
+                if(typeof curPage.removeDeletedMsg === 'function'){
+                    curPage.removeDeletedMsg(deleteObj.msg_id);
+                }
+            }
+            // 刷新聊天列表页的最后一条消息预览（DB 已对该用户过滤，重新拉取即不再显示）
+            for(var j=0; j<pages.length; j++){
+                var p = pages[j];
+                if(p && p.route && p.route.indexOf('pages/chatWithCust/chatWithCust')>=0 && typeof p.initMsg === 'function'){
+                    p.initMsg(true);
+                }
+            }
+        } catch (error) {
+            console.log("chatWithCustDetail_DeleteMsg err");
+            console.log(error)
+        }
+    },
+
 
     chatwithcrs_GetNewMsg(chatObj){
       try {
@@ -3424,9 +3493,13 @@ App({
                       console.log("查找到聊天界面")
                       curPage.getNewData();
                     }
+                    if(curPage.route.indexOf('pages/module_others/pages/customerService/customerService')>=0){
+                      console.log("查找到客服聊天界面(customerService)")
+                      curPage.getNewData();
+                    }
               }
           }
-      
+
 
       } catch (error) {
           console.log("chatWithCustDetail_GetNewMsg err");

@@ -1,0 +1,161 @@
+<view class="return_out" style="height: {{return_out_height}}px;top: {{return_out_top}}px;border-bottom: #eeeeee 1rpx solid;" bindtap="returnBack">
+  <image class="return" src="https://smp-south-china.oss-cn-shenzhen.aliyuncs.com/zsfiles/IMG/切瓜切菜/mine/jiantou1.png" />
+  <view>客服</view>
+  <view class="return" style="color:#FFF">0</view>
+</view>
+<scroll-view bindtap="showKeyboardDown"
+style="background-color: #ededed;margin-top: {{pageTop}}px;height: {{keyboardUp ? pageHeight - keyboardHeight : utilUp ? pageHeight - 200 : pageHeight}}px;width: 100%; transition: height 0.2s ease;" scroll-y="true"
+scroll-into-view="{{pageId}}" scroll-top="{{scrollTops}}"
+bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
+  <view wx:if="{{isOldLoading==true}}" class="box">
+    <view class="loading1"></view>
+  </view>
+  <view id="s1" style="height: 20rpx;"></view>
+  <view id="s2" style="height: 1rpx;"></view>
+
+  <view style="display: flex;width: 100%;justify-content: center;align-items: center;flex-direction: column;" wx:for="{{recordList}}" wx:key="index">
+
+    <view wx:if="{{item.showTimeDivider}}" style="display:flex;justify-content:center;padding:16rpx 0;">
+      <text style="font-size:22rpx;color:#999;">{{item.timeDividerLabel}}</text>
+    </view>
+
+    <!-- 客服消息：左侧 -->
+    <view style="width: 95%;padding-bottom: 20rpx;" id="page_{{item.id}}" wx:if="{{!item._isSelf}}">
+      <view style="display: flex;justify-content: flex-start;align-items: center;">
+        <image wx:if="{{item.sender_avatar_url&&item.sender_avatar_url!=''}}" class="avatar" mode="scaleToFill" src="{{item.sender_avatar_url}}"></image>
+        <view wx:else class="avatar"></view>
+        <view style="font-size: 20rpx;color: #999;flex-shrink: 0;margin-left: 8rpx;margin-right: 8rpx;white-space: nowrap;">{{item.sender_name || '客服'}}</view>
+        <view style="position: relative;flex: 1;">
+          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" style="max-width: 77%;background-color: white;border-radius: 10rpx;padding: 12rpx 14rpx;box-sizing: border-box;min-height: 80rpx;display: inline-flex;align-items: center;word-break: break-all;">
+            <view wx:if="{{item.msg_type==1}}">
+                  {{item.msg}}
+            </view>
+            <!-- 收到的语音：非播放中显示简洁样式（点击整个气泡播放） -->
+            <view data-item="{{item}}" bindtap="playAudio" style="display: flex;flex-direction: row;align-items: center;justify-content: flex-start;min-height: 36rpx;min-width: 100rpx;width: {{100 + item.duration * 5}}rpx;max-width: 100%;" wx:elif="{{item.msg_type==3&&playingAudioId!=item.id}}">
+                  <view class="voiceLeftImg" ></view><view style="margin-left: 8rpx;">{{item.duration}}″</view>
+            </view>
+            <!-- 收到的语音：正在播放时显示进度条（点击整个气泡暂停/播放） -->
+            <view data-item="{{item}}" bindtap="playAudio" style="display: flex;flex-direction: column;width: {{100 + item.duration * 5}}rpx;min-width: 200rpx;max-width: 100%;" wx:elif="{{item.msg_type==3&&playingAudioId==item.id}}">
+              <view style="display: flex;flex-direction: row;align-items: center;">
+                <view class="{{isAudioPlaying ? 'voicePauseLeftImg' : 'voiceLeftImg'}}" style="flex-shrink: 0;"></view>
+                <slider style="flex: 1;margin: 0 10rpx;" min="0" max="{{audioPlayDuration}}" value="{{audioCurrentTime}}" activeColor="#078B60" backgroundColor="#ddd" block-size="16" bindchange="onSliderChange" bindchanging="onSliderChanging"/>
+              </view>
+              <view style="display: flex;flex-direction: row;justify-content: space-between;font-size: 20rpx;color: #999;margin-top: 2rpx;padding: 0 4rpx;">
+                <text>{{audioCurrentTimeText}}</text>
+                <text>{{audioDurationText}}</text>
+              </view>
+            </view>
+          </view>
+          <view wx:if="{{item.msg_type==2||item.msg_type==4}}" style="max-width: 77%;width:77%;border-radius: 10rpx;word-break: break-all;">
+            <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-start;" wx:if="{{item.msg_type==2}}">
+              <image class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
+            </view>
+            <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-start;" wx:elif="{{item.msg_type==4}}">
+              <video
+                  src="{{item.msg}}"
+                  class="list-video"
+              >
+              </video>
+            </view>
+          </view>
+        </view>
+      </view>
+    </view>
+
+    <!-- 我的消息：右侧 -->
+    <view style="width: 95%;padding-bottom: 20rpx;" id="page_{{item.id}}" wx:else>
+      <view style="display: flex;justify-content: flex-end;align-items: center;">
+        <view style="width: 80%;display: flex;border-radius: 15rpx;position: relative;justify-content: flex-end;">
+          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" style="max-width: 77%;background-color: #EEB890;margin-right: 8rpx;border-radius: 10rpx;padding: 12rpx 14rpx;box-sizing: border-box;min-height: 80rpx;display: inline-flex;align-items: center;word-break: break-all;">
+            <view wx:if="{{item.msg_type==1}}">
+              {{item.msg}}
+            </view>
+            <!-- 发送的语音：非播放中显示简洁样式（点击整个气泡播放） -->
+            <view data-item="{{item}}" bindtap="playAudio" style="display: flex;flex-direction: row;align-items: center;justify-content: flex-end;min-height: 36rpx;min-width: 100rpx;width: {{100 + item.duration * 5}}rpx;max-width: 100%;" wx:elif="{{item.msg_type==3&&playingAudioId!=item.id}}">
+              <view class="voiceRightImg" ></view><view style="margin-left: 8rpx;">{{item.duration}}″</view>
+            </view>
+            <!-- 发送的语音：正在播放时显示进度条（点击整个气泡暂停/播放） -->
+            <view data-item="{{item}}" bindtap="playAudio" style="display: flex;flex-direction: column;width: {{100 + item.duration * 5}}rpx;min-width: 200rpx;max-width: 100%;" wx:elif="{{item.msg_type==3&&playingAudioId==item.id}}">
+              <view style="display: flex;flex-direction: row;align-items: center;">
+                <slider style="flex: 1;margin: 0 10rpx;" min="0" max="{{audioPlayDuration}}" value="{{audioCurrentTime}}" activeColor="#283F52" backgroundColor="rgba(255,255,255,0.6)" block-size="16" bindchange="onSliderChange" bindchanging="onSliderChanging"/>
+                <view class="{{isAudioPlaying ? 'voicePauseRightImg' : 'voiceRightImg'}}" style="flex-shrink: 0;"></view>
+              </view>
+              <view style="display: flex;flex-direction: row;justify-content: space-between;font-size: 20rpx;color: #555;margin-top: 2rpx;padding: 0 4rpx;">
+                <text>{{audioCurrentTimeText}}</text>
+                <text>{{audioDurationText}}</text>
+              </view>
+            </view>
+            <view wx:else="">
+              {{item.msg}}
+            </view>
+          </view>
+          <view wx:if="{{item.msg_type==2||item.msg_type==4}}" style="max-width: 77%;width:77%;border-radius: 10rpx;margin-right: 8rpx;word-break: break-all;">
+            <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-end;" wx:if="{{item.msg_type==2}}">
+              <image class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
+            </view>
+            <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-end;" wx:elif="{{item.msg_type==4}}">
+              <video
+                  src="{{item.msg}}"
+                  class="list-video"
+              >
+              </video>
+            </view>
+            <view wx:else="">
+              {{item.msg}}
+            </view>
+          </view>
+        </view>
+        <image wx:if="{{customerInf&&customerInf.avatarUrl&&customerInf.avatarUrl!=''}}" class="avatar" mode="scaleToFill" src="{{customerInf.avatarUrl}}"></image>
+        <view wx:else class="avatar"></view>
+      </view>
+    </view>
+
+  </view>
+
+  <view wx:if="{{recordList.length == 0 && !isOldLoading}}" style="display:flex;justify-content:center;align-items:center;padding-top:200rpx;font-size:28rpx;color:#999;">暂无客服消息</view>
+
+</scroll-view>
+<view class="{{keyboardUp || utilUp ? 'keyboardUp' : keyboardDownClass }}" style="--keyboardHeight--:{{utilUp ? 200+tabBarHeight : keyboardHeight}}px;--tabBarHeight--:{{tabBarHeight}}px;background-color: #f7f7f7;position: fixed;bottom: {{tabBarHeight}}px;width: 100%;display: flex;flex-direction: row;align-items: flex-end; border-top: #eeeeee 1rpx solid; font-size: 26rpx;min-height: 50px;">
+  <view class="{{keyboardType ? 'voiceTypeImg' : 'textTypeImg'}}" bindtap="changeKeyboardType"></view>
+  <view style="margin-bottom: 20rpx;display: {{!keyboardType ? 'none' : 'flex'}};flex-direction: column;justify-content: center;align-items: center;flex: 1;background-color: #FFF;border-radius: 5px;min-height: 66rpx;">
+    <textarea bindkeyboardheightchange="getKeyboardHeight" confirm-type="send" adjust-position="{{false}}" fixed="{{true}}" auto-height="{{true}}" show-confirm-bar="{{false}}" bindblur="showKeyboardDown" bindconfirm="addSendRecord" style="width: 96%;font-size: 30rpx;" model:value="{{msg}}">
+        </textarea>
+  </view>
+  <view style="margin-bottom: 10rpx;display: {{keyboardType ? 'none' : 'flex'}};flex-direction: column;justify-content: center;align-items: center;flex: 1;background-color: #FFF;border-radius: 5px;min-height: 66rpx;" hover-class="longtapRecord" hover-start-time="50" hover-stay-time="400" bindlongtap="recordStart" bindtouchend="recordEnd">
+    <text style="font-size: 30rpx;font-weight: 600;">按住 说话</text>
+  </view>
+  <view class="emojiImg"></view>
+  <view wx:if="{{msg==''}}" class="moreImg" bindtap="utilChange"></view>
+  <view wx:if="{{msg!=''}}" class="sendBtn" bindtap="btnSendRecord">发送</view>
+</view>
+<view class="{{utilUp ? 'utilUp' : utilDownClass}}" style="--tabBarHeight--:{{tabBarHeight}}px;background-color: #f7f7f7;position: fixed;bottom: -200px;width: 100%;display: flex;flex-direction: row;align-items: center;justify-content: space-between;flex-wrap: wrap; border-top: #eeeeee 1rpx solid; font-size: 26rpx;height: 200px;">
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;" bindtap="chooseMedia" data-id="0">
+    <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;">
+      <view style="height: 50rpx;width: 50rpx;margin: 0;" class="imageImg"></view>
+    </view>
+    <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">图片</view>
+  </view>
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;" bindtap="chooseMedia" data-id="1">
+    <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;">
+      <view style="height: 50rpx;width: 50rpx;margin: 0;" class="videoImg"></view>
+    </view>
+    <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">视频</view>
+  </view>
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;">
+    <!-- <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;"><view style="height: 50rpx;width: 50rpx;margin: 0;" class="cameraImg"></view></view> -->
+    <!-- <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">拍摄</view> -->
+  </view>
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;">
+    <!-- <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;"><view style="height: 50rpx;width: 50rpx;margin: 0;" class="cameraImg"></view></view> -->
+    <!-- <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">拍摄</view> -->
+  </view>
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;">
+    <!-- <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;"><view style="height: 50rpx;width: 50rpx;margin: 0;" class="cameraImg"></view></view> -->
+    <!-- <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">拍摄</view> -->
+  </view>
+  <view style="display: flex;flex-direction: column;justify-content: center;align-items: center;width: 25%;height: 90px;">
+    <!-- <view style="height: 100rpx;width: 100rpx;background-color: #FFF;border-radius: 20rpx;display: flex;justify-content: center;align-items: center;"><view style="height: 50rpx;width: 50rpx;margin: 0;" class="cameraImg"></view></view> -->
+    <!-- <view style="font-size: 24rpx;margin-top: 20rpx;color: #6f6f6f;">拍摄</view> -->
+  </view>
+</view>
+<view style="background-color: #f7f7f7;height: {{tabBarHeight}}px;width: 100%;position: fixed;bottom: 0;"></view>

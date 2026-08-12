@@ -159,6 +159,8 @@ Page({
                 wechat_type: wechat_type,
                 sender_id: sender_id,
                 receiver_id: receiver_id,
+                // 传入当前用户，过滤已删除消息（仅自己删除）
+                current_user_id: app.globalData.customerInf ? app.globalData.customerInf.id : 0,
             },
             success: res => {
                 if (res.data.code == 1000) {
@@ -613,6 +615,18 @@ Page({
     toHistoryActivity() {
         wx.navigateTo({
             url: '/pages/mall/pages/themedating/history/history'
+        })
+    },
+
+    toCustomerService() {
+        wx.navigateTo({
+            url: '/pages/module_others/pages/customerService/customerService'
+        })
+    },
+
+    toCreateGroup() {
+        wx.navigateTo({
+            url: '/pages/module_others/pages/createGroup/createGroup'
         })
     },
 

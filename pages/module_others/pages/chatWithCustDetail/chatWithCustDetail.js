@@ -33,6 +33,9 @@ Page({
     audioPlayDuration: 0,     // 当前音频总时长（秒）
     audioCurrentTimeText: '00:00',  // 格式化后的当前时间
     audioDurationText: '00:00',     // 格式化后的总时长
+    menuMsgId: 0,          // 长按选中的消息 id（非0时显示操作菜单）
+    menuMsg: null,         // 长按选中的消息对象
+    menuStyle: '',         // 操作菜单定位样式（top/left，px）
 
   },
 
@@ -96,6 +99,10 @@ Page({
   scroll(e) {
     // 记录当前滚动位置
     this._scrollTop = e.detail.scrollTop;
+    // 滚动时关闭长按操作菜单（仿微信）
+    if (this.data.menuMsgId != 0) {
+      this.closeMsgMenu();
+    }
   },
   processTimeDividers(recordList) {
     for (var i = 0; i < recordList.length; i++) {
@@ -608,6 +615,185 @@ Page({
       success: function (res) {}
     })
   },
+
+  // ============================================================
+  // 长按消息操作（仿微信）：复制 / 转发 / 删除
+  // ============================================================
+
+  // 长按消息气泡：仿微信，在气泡上方横向弹出操作菜单（文字消息有"复制"，图片/语音/视频不提供）
+  onMsgLongPress(e) {
+    var item = e.currentTarget.dataset.item;
+    if (!item) return;
+    var that = this;
+    var sis = wx.getSystemInfoSync();
+    var px = sis.windowWidth / 750;
+    // 菜单尺寸估算（宽约 360rpx、高约 90rpx），按最大值估算避免右侧溢出
+    var menuW = 360 * px;
+    var menuH = 90 * px;
+    wx.createSelectorQuery()
+      .select('#msgBubble_' + item.id)
+      .boundingClientRect(function (rect) {
+        if (!rect) return;
+        // 优先放在气泡上方，顶部空间不足则放在下方（仿微信）
+        var top = rect.top - menuH - 10;
+        if (top < 60) {
+          top = rect.bottom + 10;
+        }
+        // 水平居中于气泡本体，并做边界收敛
+        var left = rect.left + (rect.width - menuW) / 2;
+        if (left < 10) left = 10;
+        if (left + menuW > sis.windowWidth - 10) {
+          left = sis.windowWidth - menuW - 10;
+        }
+        that.setData({
+          menuMsgId: item.id,
+          menuMsg: item,
+          menuStyle: 'top:' + top + 'px;left:' + left + 'px;',
+        });
+      })
+      .exec();
+  },
+
+  // 关闭长按操作菜单
+  closeMsgMenu() {
+    if (this.data.menuMsgId == 0) return;
+    this.setData({ menuMsgId: 0, menuMsg: null, menuStyle: '' });
+  },
+
+  // 点击操作菜单项：复制 / 转发 / 删除
+  onMenuAction(e) {
+    var action = e.currentTarget.dataset.action;
+    var item = this.data.menuMsg;
+    this.closeMsgMenu();
+    if (!item) return;
+    if (action === 'copy') {
+      this.copyMsg(item);
+    } else if (action === 'forward') {
+      this.forwardMsg(item);
+    } else if (action === 'delete') {
+      this.deleteMsg(item);
+    }
+  },
+
+  // 复制（仅文字消息内容）
+  copyMsg(item) {
+    if (!item || !item.msg) return;
+    wx.setClipboardData({
+      data: item.msg,
+      success: function () {
+        wx.showToast({ title: '已复制', icon: 'none' });
+      }
+    });
+  },
+
+  // 转发：携带消息跳转"选择聊天"页面
+  forwardMsg(item) {
+    if (!item || !item.msg) return;
+    app.globalData.forwardMsg = {
+      msg: item.msg,
+      msg_type: item.msg_type,
+      duration: item.duration || 0,
+    };
+    wx.navigateTo({
+      url: '/pages/module_others/pages/forwardMsg/forwardMsg',
+    });
+  },
+
+  // 删除（仿微信）：后端记录删除标记，本地即时移除。
+  // 自己发送的消息→双方都删除（对方也看不到，推送通知对方实时移除）；
+  // 对方发送的消息→仅自己删除（对方仍可见）。
+  deleteMsg(item) {
+    var that = this;
+    var customer_id = app.globalData.customerInf ? app.globalData.customerInf.id : 0;
+    if (!item || !item.id || !customer_id) return;
+    wx.showLoading({ title: '删除中' });
+    // 后端用 @RequestParam 接收，参数需放 URL（POST body 是 JSON 绑定不到）
+    var deleteUrl = app.globalData.deleteWechatMsgRecord + '?msg_id=' + item.id + '&customer_id=' + customer_id;
+    wx.request({
+      url: deleteUrl,
+      method: 'POST',
+      success: function (res) {
+        wx.hideLoading();
+        if (res.data && res.data.code == 1000) {
+          that.removeDeletedMsg(item.id);
+          // 删除自己发送的消息：推送删除事件，对方打开的聊天页实时移除该消息
+          if (item.sender_id == customer_id && item.receiver_id > 0) {
+            that.sendMsgDeleted(item.id, item.wechat_type || 3, item.shop_id || 0, item.sender_id, item.receiver_id);
+          }
+          wx.showToast({ title: '已删除', icon: 'none' });
+        } else {
+          wx.showToast({ title: '删除失败', icon: 'none' });
+        }
+      },
+      fail: function () {
+        wx.hideLoading();
+        wx.showToast({ title: '删除失败', icon: 'none' });
+      }
+    });
+  },
+
+  // 本地移除一条消息（删除成功后 / 收到对方删除推送时共用），并处理正在播放的语音
+  removeDeletedMsg(msgId) {
+    var that = this;
+    if (!msgId) return;
+    var recordList = that.data.recordList;
+    var exists = false;
+    for (var i = 0; i < recordList.length; i++) {
+      if (recordList[i].id === msgId) { exists = true; break; }
+    }
+    if (!exists) return;
+    // 若移除的是正在播放的语音，停止播放并复位
+    if (that.data.playingAudioId === msgId) {
+      innerAudioContext.stop();
+      that.setData({
+        playingAudioId: null,
+        isAudioPlaying: false,
+        audioCurrentTime: 0,
+        audioPlayDuration: 0,
+        audioCurrentTimeText: '00:00',
+        audioDurationText: '00:00',
+      });
+    }
+    var newList = recordList.filter(function (it) {
+      return it.id !== msgId;
+    });
+    that.processTimeDividers(newList);
+    that.setData({ recordList: newList });
+  },
+
+  // 推送"消息已删除"事件给接收方（删除自己发送的消息时调用），复用发送消息的 RMQ 通道
+  sendMsgDeleted(msg_id, wechat_type, shop_id, sender_id, receiver_id) {
+    var msgObj = {
+      data: {
+        msg: {
+          type: 'wechat_msg_deleted',
+          tg: 'wechat',
+          msg_id: msg_id,
+          wechat_type: wechat_type,
+          shop_id: shop_id,
+          sender_id: sender_id,
+          receiver_id: receiver_id,
+        }
+      }
+    };
+    var msgJson = JSON.stringify(msgObj);
+    var data = {
+      task_queue_names: app.globalData.hj + "_qgqc_" + receiver_id,
+      msg: msgJson,
+    };
+    wx.request({
+      url: app.globalData.SendRabbitMqMsg,
+      method: 'POST',
+      data: data,
+      success: function (res) {
+        console.log('删除事件推送成功', res);
+      },
+      fail: function (res) {
+        console.log('删除事件推送失败', res);
+      }
+    });
+  },
+
   // 格式化秒数为 mm:ss
   formatAudioTime: function(seconds) {
     if (!seconds || isNaN(seconds)) return '00:00';

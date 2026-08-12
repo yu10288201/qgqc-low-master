@@ -42,9 +42,9 @@ bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
       <view style="display: flex;justify-content: flex-start;align-items: center;">
         <image wx:if="{{custInfo.avatar_url&&custInfo.avatar_url!=''}}" class="avatar" mode="scaleToFill" src="{{custInfo.avatar_url}}"></image>
         <view wx:else class="avatar"></view>
-        <view style="width: 80%;display: flex;border-radius: 15rpx;position: relative;">
+        <view style="width: 80%;display: flex;border-radius: 15rpx;position: relative;" id="bubble_{{item.id}}" bindlongpress="onMsgLongPress" data-item="{{item}}">
           <view wx:if="{{item.msg_type==1||item.msg_type==3}}" style="position: absolute;width: 0rpx;height: 0rpx;border: 20rpx solid transparent;border-right-color: #fff;top: 20rpx;left: 0;"></view>
-          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" style="max-width: 77%;background-color: white;margin-left: 35rpx;border-radius: 10rpx;padding: 14rpx;word-break: break-all;">
+          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" id="msgBubble_{{item.id}}" style="max-width: 77%;background-color: white;margin-left: 35rpx;border-radius: 10rpx;padding: 14rpx;word-break: break-all;">
             <view wx:if="{{item.msg_type==1}}">
                   {{item.msg}}
             </view>
@@ -67,11 +67,12 @@ bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
           <view wx:if="{{item.msg_type==2||item.msg_type==4}}" style="max-width: 77%;width:77%;margin-left: 35rpx;border-radius: 10rpx;word-break: break-all;">
 
             <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-start;" wx:if="{{item.msg_type==2}}">
-              <image class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
+              <image id="msgBubble_{{item.id}}" class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
             </view>
 
             <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-start;" wx:elif="{{item.msg_type==4}}">
               <video
+                  id="msgBubble_{{item.id}}"
                   src="{{item.msg}}"
                   class="list-video"
               >
@@ -84,8 +85,8 @@ bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
     </view>
     <view style="width: 95%;padding-bottom: 20rpx;" id="page_{{item.id}}" wx:else>
       <view style="display: flex;justify-content: flex-end;align-items: center;">
-        <view style="width: 80%;display: flex;border-radius: 15rpx;position: relative;justify-content: flex-end;">
-          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" style="max-width: 77%;background-color: #EEB890;margin-right: 35rpx;border-radius: 10rpx;padding: 14rpx;word-break: break-all;">
+        <view style="width: 80%;display: flex;border-radius: 15rpx;position: relative;justify-content: flex-end;" id="bubble_{{item.id}}" bindlongpress="onMsgLongPress" data-item="{{item}}">
+          <view wx:if="{{item.msg_type==1||item.msg_type==3}}" id="msgBubble_{{item.id}}" style="max-width: 77%;background-color: #EEB890;margin-right: 35rpx;border-radius: 10rpx;padding: 14rpx;word-break: break-all;">
             <view wx:if="{{item.msg_type==1}}">
               {{item.msg}}
             </view>
@@ -110,11 +111,12 @@ bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
           </view>
           <view wx:if="{{item.msg_type==2||item.msg_type==4}}" style="max-width: 77%;width:77%;border-radius: 10rpx;margin-right: 20rpx;word-break: break-all;">
             <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-end;" wx:if="{{item.msg_type==2}}">
-              <image class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
+              <image id="msgBubble_{{item.id}}" class="list-image" src="{{item.msg}}" data-bigimage='{{item.msg}}' bindtap="showBigPhoto" mode="widthFix"></image>
             </view>
 
             <view style="width:100%;display: flex;flex-direction: row;justify-content: flex-end;" wx:elif="{{item.msg_type==4}}">
               <video
+                  id="msgBubble_{{item.id}}"
                   src="{{item.msg}}"
                   class="list-video"
               >
@@ -139,6 +141,16 @@ bindscroll="scroll" id="scrollview" bindscrolltoupper="scrollToUpper" >
   </view>
 
 </scroll-view>
+
+<!-- 长按消息操作菜单（仿微信：横向排列在气泡上方） -->
+<view class="msg-menu-mask" wx:if="{{menuMsgId != 0}}" catchtap="closeMsgMenu"></view>
+<view class="msg-menu" wx:if="{{menuMsgId != 0}}" style="{{menuStyle}}">
+  <view class="msg-menu-item" wx:if="{{menuMsg.msg_type == 1}}" data-action="copy" catchtap="onMenuAction">复制</view>
+  <view class="msg-menu-item" data-action="forward" catchtap="onMenuAction">转发</view>
+  <view class="msg-menu-item" data-action="delete" catchtap="onMenuAction">删除</view>
+  <view class="msg-menu-arrow"></view>
+</view>
+
 <view class="{{keyboardUp || utilUp ? 'keyboardUp' : keyboardDownClass }}" style="--keyboardHeight--:{{utilUp ? 200+tabBarHeight : keyboardHeight}}px;--tabBarHeight--:{{tabBarHeight}}px;background-color: #f7f7f7;position: fixed;bottom: {{tabBarHeight}}px;width: 100%;display: flex;flex-direction: row;align-items: flex-end; border-top: #eeeeee 1rpx solid; font-size: 26rpx;min-height: 50px;">
   <view class="{{keyboardType ? 'voiceTypeImg' : 'textTypeImg'}}" bindtap="changeKeyboardType"></view>
   <view style="margin-bottom: 20rpx;display: {{!keyboardType ? 'none' : 'flex'}};flex-direction: column;justify-content: center;align-items: center;flex: 1;background-color: #FFF;border-radius: 5px;min-height: 66rpx;">
